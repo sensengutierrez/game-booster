@@ -1,34 +1,58 @@
 name: Release
 
-# Push a tag like v0.3.0 to build GameBooster.exe and publish a GitHub Release.
+# Bump <Version> in src/GameBooster/GameBooster.csproj and push to main.
+# This builds GameBooster.exe and publishes the Release vX.Y.Z (skipped if it already exists).
 # The app's auto-update reads the latest Release and downloads *-win-x64.zip.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content src/GameBooster/GameBooster.csproj
+          $v = ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          "version=$v" >> $env:GITHUB_OUTPUT
+          gh release view "v$v" 2>$null
+          if ($LASTEXITCODE -eq 0) { "exists=true" >> $env:GITHUB_OUTPUT } else { "exists=false" >> $env:GITHUB_OUTPUT }
+          exit 0
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/setup-dotnet@v4
+        if: steps.ver.outputs.exists == 'false'
         with:
           dotnet-version: "10.0.x"
       - name: Test
+        if: steps.ver.outputs.exists == 'false'
         run: dotnet test tests/GameBooster.Tests -c Release
       - name: Publish
+        if: steps.ver.outputs.exists == 'false'
         shell: pwsh
         run: |
-          $v = "${{ github.ref_name }}".TrimStart("v")
-          dotnet publish src/GameBooster -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true -p:Version=$v -o out
+          $v = "${{ steps.ver.outputs.version }}"
+          dotnet publish src/GameBooster -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
           Copy-Item README.md out/
-          Compress-Archive -Path out/GameBooster.exe, out/README.md -DestinationPath "GameBooster-${{ github.ref_name }}-win-x64.zip"
-      - name: Release
+          Compress-Archive -Path out/GameBooster.exe, out/README.md -DestinationPath "GameBooster-v$v-win-x64.zip"
+      - name: Create release
+        if: steps.ver.outputs.exists == 'false'
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: gh release create "${{ github.ref_name }}" "GameBooster-${{ github.ref_name }}-win-x64.zip" --title "Game Booster ${{ github.ref_name }}" --generate-notes
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $notes = if (Test-Path .github/release-notes.md) { ".github/release-notes.md" } else { $null }
+          if ($notes) {
+            gh release create "v$v" "GameBooster-v$v-win-x64.zip" --target "${{ github.sha }}" --title "Game Booster v$v" --notes-file $notes
+          } else {
+            gh release create "v$v" "GameBooster-v$v-win-x64.zip" --target "${{ github.sha }}" --title "Game Booster v$v" --generate-notes
+          }

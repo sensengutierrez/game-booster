@@ -37,7 +37,7 @@ Ikaw ang pipili ng pictures sa Settings (halimbawa: screenshots ng laro mo). Kin
 - Naka-save sa `%LOCALAPPDATA%\GameBooster\frozen.json` ang lahat ng binago. Kahit mag-crash o mawalan ng kuryente, ire-restore ito sa susunod na bukas ng app.
 
 ## Release (para sa developer)
-Mag-push ng tag (`git tag v0.3.0 && git push origin v0.3.0`). Gagawin ng GitHub Actions ang exe at ang Release.
+Palitan ang `<Version>` sa `src/GameBooster/GameBooster.csproj` (at ang `.github/release-notes.md`), tapos i-push sa `main`. Gagawin ng GitHub Actions ang exe at ang Release na `vX.Y.Z`.
 
 ## Build (para sa developer)
 ```
