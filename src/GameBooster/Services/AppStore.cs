@@ -60,26 +60,38 @@ public static class AppStore
         return JsonSerializer.Deserialize<List<StoreApp>>(json) ?? new();
     }
 
-    /// <summary>Finds the file to download: the matching asset of the latest Release, or the direct link.</summary>
-    public static async Task<(string url, string fileName)?> ResolveAsync(StoreApp app)
+    /// <summary>
+    /// Finds the file to download: the newest published Release that has a matching asset
+    /// (a repo can publish several apps, each under its own tags), or the direct link.
+    /// "asset" is an exact file name, or an ending like ".apk" when it starts with "." or "-".
+    /// </summary>
+    public static async Task<(string url, string fileName, string tag)?> ResolveAsync(StoreApp app)
     {
         if (!string.IsNullOrEmpty(app.Release))
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{app.Release}/releases/latest");
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{app.Release}/releases?per_page=30");
             req.Headers.Accept.ParseAdd("application/vnd.github+json");
             using var resp = await Http.SendAsync(req);
             if (!resp.IsSuccessStatusCode) return null;
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+            var exact = app.Asset is { Length: > 0 } a0 && a0[0] != '.' && a0[0] != '-';
+            foreach (var rel in doc.RootElement.EnumerateArray())
             {
-                var name = a.GetProperty("name").GetString() ?? "";
-                if (app.Asset is null || name.EndsWith(app.Asset, StringComparison.OrdinalIgnoreCase))
-                    return (a.GetProperty("browser_download_url").GetString()!, name);
+                if (rel.GetProperty("draft").GetBoolean() || rel.GetProperty("prerelease").GetBoolean()) continue;
+                foreach (var a in rel.GetProperty("assets").EnumerateArray())
+                {
+                    var name = a.GetProperty("name").GetString() ?? "";
+                    var match = app.Asset is null
+                                || (exact ? name.Equals(app.Asset, StringComparison.OrdinalIgnoreCase)
+                                          : name.EndsWith(app.Asset, StringComparison.OrdinalIgnoreCase));
+                    if (match)
+                        return (a.GetProperty("browser_download_url").GetString()!, name, rel.GetProperty("tag_name").GetString() ?? "");
+                }
             }
             return null;
         }
         if (!string.IsNullOrEmpty(app.Download))
-            return (app.Download!, Path.GetFileName(new Uri(app.Download!).LocalPath));
+            return (app.Download!, Path.GetFileName(new Uri(app.Download!).LocalPath), "");
         return null;
     }
 

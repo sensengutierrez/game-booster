@@ -963,6 +963,11 @@ public partial class MainWindow : Window
                     a.ButtonText = "Malapit na";
                     a.CanClick = false;
                 }
+                else if (a.Status == "none")
+                {
+                    a.ButtonText = "Wala pang download";
+                    a.CanClick = false;
+                }
                 else if (a.IsSelf)
                 {
                     _update ??= latest;
@@ -992,7 +997,10 @@ public partial class MainWindow : Window
         }
         if (app.LocalPath is { } done && (File.Exists(done) || Directory.Exists(done)))
         {
-            OpenUrl(done); // opens the folder or the file
+            if (File.Exists(done))
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{done}\"") { UseShellExecute = true })?.Dispose();
+            else
+                OpenUrl(done);
             return;
         }
 
@@ -1003,14 +1011,16 @@ public partial class MainWindow : Window
             var target = await AppStore.ResolveAsync(app);
             if (target is null)
             {
-                app.ButtonText = "Wala pang file";
-                app.Note = "Wala pang download para sa app na ito.";
+                app.ButtonText = "Wala pang download";
+                app.Note = "Wala pang release ang app na ito. Subukan ulit sa susunod.";
                 return;
             }
             var progress = new Progress<double>(p => app.ButtonText = $"{p * 100:0}%");
             app.LocalPath = await AppStore.DownloadAsync(target.Value.url, target.Value.fileName, progress);
             app.ButtonText = "Buksan";
-            app.Note = "Na-download sa: " + app.LocalPath;
+            var isApk = app.LocalPath.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
+            app.Note = $"{target.Value.tag} na-download sa: {app.LocalPath}"
+                       + (isApk ? "\nPara sa phone ito: ilipat ang .apk sa phone (USB, Bluetooth o Messenger) at i-install doon." : "");
         }
         catch (Exception ex)
         {

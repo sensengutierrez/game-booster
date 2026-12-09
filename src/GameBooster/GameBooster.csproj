@@ -11,7 +11,7 @@
     <RootNamespace>GameBooster</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <Product>Game Booster</Product>
     <Company>Bench</Company>
     <Description>Game booster para sa lumang PC</Description>

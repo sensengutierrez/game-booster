@@ -348,7 +348,7 @@
 
                         <DockPanel Margin="0,24,0,0">
                             <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="I-refresh" Margin="0" Click="StoreRefresh_Click"/>
-                            <TextBlock Text="Iba pang apps namin" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="Iba pang apps natin" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </DockPanel>
                         <TextBlock x:Name="StoreStatus" Text="Pindutin ang I-refresh." Foreground="{DynamicResource Muted}" Margin="0,2,0,8" TextWrapping="Wrap"/>
                         <ItemsControl x:Name="StoreList">

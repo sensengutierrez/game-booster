@@ -52,4 +52,4 @@ dotnet publish src/GameBooster -c Release -r win-x64 --self-contained true -p:Pu
 ```
 
 ## Iba pang apps
-Nakalista sa `store/apps.json`. Lumalabas ito sa Settings ng app, may picture at Download button.
+Nakalista sa `store/apps.json`: TigoMeNote, Linis Cleaner, VideokeTana at Generic Bluetooth. Lumalabas ito sa Settings ng app, may picture at Download button na kumukuha ng pinakabagong release. Para magdagdag ng app, magdagdag ng entry sa `store/apps.json` (hindi na kailangang i-update ang app).

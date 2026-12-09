@@ -1,21 +1,42 @@
 [
   {
-    "id": "game-booster-windows",
-    "self": true,
-    "name": "Game Booster (Windows)",
-    "description": "Freeze ng mabibigat na apps, linis ng RAM, Turbo Panel at Boost & Play para sa lumang PC.",
-    "platform": "Windows",
-    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/game-booster-windows.png",
-    "release": "sensengutierrez/game-booster",
-    "asset": "-win-x64.zip",
+    "id": "tigomenote",
+    "name": "TigoMeNote",
+    "description": "Daily notes, photos and videos, share thoughts.",
+    "platform": "Android",
+    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/tigomenote.png",
+    "release": "sensengutierrez/TigoMeNote",
+    "asset": "TigoMeNote.apk",
     "status": "available"
   },
   {
-    "id": "game-booster-android",
-    "name": "Game Booster (Android)",
-    "description": "Bersyon para sa phone. Ginagawa pa: lalabas dito ang Download kapag handa na.",
+    "id": "linis-cleaner",
+    "name": "Linis Cleaner",
+    "description": "Storage cleaner at file organizer para sa Android.",
     "platform": "Android",
-    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/game-booster-android.png",
-    "status": "soon"
+    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/linis-cleaner.png",
+    "release": "sensengutierrez/linis-cleaner",
+    "asset": "linis-cleaner.apk",
+    "status": "available"
+  },
+  {
+    "id": "videoketana",
+    "name": "VideokeTana",
+    "description": "Videoke para sa entertainment.",
+    "platform": "Android",
+    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/videoketana.png",
+    "release": "sensengutierrez/VideokeTana",
+    "asset": "VideokeTana.apk",
+    "status": "available"
+  },
+  {
+    "id": "generic-bluetooth",
+    "name": "Generic Bluetooth",
+    "description": "Connect and analyze Bluetooth devices. Wala pang APK release.",
+    "platform": "Android",
+    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/generic-bluetooth.png",
+    "release": "sensengutierrez/Generic-Bluetooth-device-",
+    "asset": ".apk",
+    "status": "none"
   }
 ]
