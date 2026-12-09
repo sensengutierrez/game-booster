@@ -1,0 +1,7 @@
+bin/
+obj/
+out/
+*.user
+.vs/
+# Wallpaper pictures are picked by each user and never committed.
+wallpapers/

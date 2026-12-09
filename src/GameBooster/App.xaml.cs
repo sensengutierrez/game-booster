@@ -1,0 +1,107 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using GameBooster.Core;
+using GameBooster.Services;
+
+namespace GameBooster;
+
+public partial class App : Application
+{
+    public static string DataDir { get; } = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBooster");
+
+    public static string SettingsPath => System.IO.Path.Combine(DataDir, "settings.json");
+
+    public static SystemMonitor Monitor { get; private set; } = null!;
+    public static BoostEngine Engine { get; private set; } = null!;
+    public static AppSettings Settings { get; private set; } = null!;
+
+    private static Mutex? _single;
+    private static bool _ownsMutex;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        // One copy at a time, so two boosters never fight over the same apps.
+        _single = new Mutex(true, "GameBooster.SingleInstance", out _ownsMutex);
+        if (!_ownsMutex)
+        {
+            MessageBox.Show("Bukas na ang Game Booster.", "Game Booster");
+            Shutdown();
+            return;
+        }
+
+        Updater.CleanupOld();
+        Directory.CreateDirectory(DataDir);
+        Settings = JsonStore.Load<AppSettings>(SettingsPath);
+        Monitor = new SystemMonitor();
+        Engine = new BoostEngine(DataDir, Monitor);
+
+        // Last time the app closed while apps were frozen (crash, power cut): undo it now.
+        if (Engine.HasSomethingToRestore)
+        {
+            var n = Engine.Restore();
+            MessageBox.Show($"Na-restore ang {n} app na naiwang naka-freeze noong huling session.", "Game Booster");
+        }
+
+        DispatcherUnhandledException += OnCrash;
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => SafeRestore();
+
+        base.OnStartup(e);
+        ThemeManager.Apply(Settings.DarkMode, Settings.Wallpapers.Count > 0);
+        new MainWindow().Show();
+    }
+
+    private void OnCrash(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        SafeRestore();
+        MessageBox.Show("May error: " + e.Exception.Message + "\nNa-restore na ang lahat ng apps.", "Game Booster");
+        e.Handled = true;
+    }
+
+    public static void SaveSettings()
+    {
+        if (Settings is null) return;
+        try { JsonStore.Save(SettingsPath, Settings); } catch { }
+    }
+
+    /// <summary>Restart with admin rights (UAC). Hands the single-instance lock to the new copy.</summary>
+    public static void RestartElevated() => HandOffAndStart(Environment.ProcessPath!, elevated: true);
+
+    /// <summary>
+    /// Restores everything, releases the single-instance lock, starts the given exe and exits.
+    /// If the start is refused (UAC "No"), keeps running.
+    /// </summary>
+    public static bool HandOffAndStart(string exe, bool elevated = false)
+    {
+        SafeRestore();
+        if (_ownsMutex) { _single?.ReleaseMutex(); _ownsMutex = false; }
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true };
+            if (elevated) psi.Verb = "runas";
+            System.Diagnostics.Process.Start(psi);
+            Current.Shutdown();
+            return true;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            _single = new Mutex(true, "GameBooster.SingleInstance", out _ownsMutex);
+            return false;
+        }
+    }
+
+    private static void SafeRestore()
+    {
+        try { Engine?.Restore(); } catch { }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        // Never leave apps frozen after the booster closes.
+        SafeRestore();
+        SaveSettings();
+        if (_ownsMutex) _single?.ReleaseMutex();
+        base.OnExit(e);
+    }
+}

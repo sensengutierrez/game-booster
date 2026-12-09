@@ -1,0 +1,104 @@
+namespace GameBooster.Core;
+
+/// <summary>Boost level. Max is planned for Phase 2.</summary>
+public enum BoostProfile
+{
+    Medium,
+    High,
+}
+
+public enum ProcessCategory
+{
+    /// <summary>System, security, driver, launcher or the booster itself. Never touched.</summary>
+    Protected,
+    /// <summary>User chose to keep it running (e.g. Discord, music).</summary>
+    Whitelisted,
+    /// <summary>A game from the Games list.</summary>
+    Game,
+    /// <summary>Background user app with no window. Safe to freeze.</summary>
+    SafeToFreeze,
+    /// <summary>User app with a window (browser, etc.). Can be frozen in High.</summary>
+    CanFreeze,
+}
+
+public enum GamePriority
+{
+    Normal,
+    AboveNormal,
+    High,
+}
+
+/// <summary>A snapshot of one running process, independent of the OS API.</summary>
+public sealed record ProcInfo(
+    int Pid,
+    string Name,
+    int SessionId,
+    long WorkingSetBytes,
+    bool HasWindow,
+    string? Path,
+    double CpuPercent = 0);
+
+public sealed class GameEntry
+{
+    public string Name { get; set; } = "";
+    public string ExePath { get; set; } = "";
+    public string? Arguments { get; set; }
+    public BoostProfile Profile { get; set; } = BoostProfile.High;
+
+    /// <summary>Process name to watch (without .exe). Defaults to the exe's name.</summary>
+    public string ProcessName
+    {
+        get
+        {
+            var file = ExePath[(ExePath.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
+            var dot = file.LastIndexOf('.');
+            return dot > 0 ? file[..dot] : file;
+        }
+    }
+}
+
+public sealed class AppSettings
+{
+    public List<GameEntry> Games { get; set; } = new();
+
+    /// <summary>Apps the booster must never freeze, by process name.</summary>
+    public List<string> Whitelist { get; set; } = new() { "discord", "spotify", "obs64" };
+
+    public BoostProfile DefaultProfile { get; set; } = BoostProfile.High;
+
+    /// <summary>Turn off on very old PCs so the animation itself costs nothing.</summary>
+    public bool Animations { get; set; } = true;
+
+    public bool DarkMode { get; set; } = true;
+
+    /// <summary>Picture files the user picked. Never shipped with the app.</summary>
+    public List<string> Wallpapers { get; set; } = new();
+    public int WallpaperSeconds { get; set; } = 12;
+    public bool ElectricEffect { get; set; } = true;
+
+    /// <summary>Apps pinned to the side panel (games are shown there too).</summary>
+    public List<QuickApp> QuickApps { get; set; } = new();
+    public bool SideExpanded { get; set; }
+
+    public bool AutoCheckUpdates { get; set; } = true;
+    public int LastRating { get; set; }
+}
+
+public sealed class QuickApp
+{
+    public string Name { get; set; } = "";
+    public string Path { get; set; } = "";
+}
+
+/// <summary>Processes the booster froze, saved to disk so a crash can still restore them.</summary>
+public sealed class FrozenState
+{
+    public List<FrozenProc> Processes { get; set; } = new();
+    public string? PreviousPowerPlan { get; set; }
+    public List<string> StoppedServices { get; set; } = new();
+
+    public bool IsEmpty =>
+        Processes.Count == 0 && PreviousPowerPlan is null && StoppedServices.Count == 0;
+}
+
+public sealed record FrozenProc(int Pid, string Name);

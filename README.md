@@ -1,2 +1,46 @@
-# game-booster
-Lightweight game booster for old PCs and laptops: freeze heavy apps, Medium/High/Max boost profiles, and smooth gaming without lag.
+# Game Booster (Windows)
+
+Para sa lumang PC/laptop: nililinis ang RAM, nifi-freeze ang mabibigat na apps habang naglalaro, at nire-restore lahat pagkatapos.
+
+## Paano gamitin
+1. I-double-click ang `GameBooster.exe` (Windows 10 o 11, 64-bit). Walang install.
+2. Kung lumabas ang "Windows protected your PC": pindutin ang **More info**, tapos **Run anyway**. Lumalabas ito dahil bago at hindi pa naka-sign ang app.
+3. Pindutin ang **Run as Admin** sa taas para gumana rin ang standby RAM clean at ang pag-pause ng Windows Update habang naglalaro.
+
+## Download at update
+- Kunin ang pinakabagong `GameBooster-vX.Y.Z-win-x64.zip` sa [Releases](https://github.com/sensengutierrez/game-booster/releases), i-extract, at buksan ang `GameBooster.exe`.
+- Kusang nagche-check ng update ang app pagbukas. Kapag may bago, lalabas ang **I-update** sa taas.
+
+## Mga tab
+- **Boost**: piliin ang Medium o High, tapos **BOOST NA!**. **Restore lahat** para ibalik ang lahat.
+- **Analyzer**: health score, payo, at top 40 apps ayon sa RAM. Pwedeng i-freeze, i-resume, o i-whitelist ang isang app.
+- **Games**: **+ Add Game** (piliin ang .exe), itakda ang profile, tapos **Boost & Play**. Kapag isinara mo ang laro, kusang mare-restore ang lahat.
+- **Settings**: Whitelist, Dark/Light mode, wallpaper at kuryente effect, update, at Feedback/Rating (mapupunta sa GitHub Issues).
+- **Side panel (kaliwa)**: shortcut ng mga laro (may orange na tuldok, naka-Boost & Play) at ng kahit anong app. Pindutin ang **+** para magdagdag, right-click para tanggalin, at **☰** para palakihin.
+
+## Wallpaper
+Ikaw ang pipili ng pictures sa Settings (halimbawa: screenshots ng laro mo). Kinokopya ang mga ito sa `%LOCALAPPDATA%\GameBooster\wallpapers` at hindi kasama sa app o sa repo. Kusang humihinto ang wallpaper at effects habang naglalaro.
+
+## Medium vs High
+| | Medium | High |
+|---|---|---|
+| Linis ng RAM ng background apps | Oo | Oo |
+| Linis ng standby RAM (admin) | Oo | Oo |
+| I-freeze ang non-whitelist apps (30 MB pataas) | Hindi | Oo |
+| High Performance power plan | Hindi | Oo |
+| Pause ng Windows Update, Search, Delivery Optimization (admin) | Hindi | Oo |
+| Priority ng laro | Above Normal | High |
+
+## Kaligtasan
+- Hindi kailanman ginagalaw ang Windows processes, services, antivirus, drivers, anti-cheat (Vanguard, EAC, BattlEye), game launchers (Steam, Epic, Riot) at mouse/headset tools.
+- Freeze (pause) lang, walang pinapatay na app, kaya walang nawawalang data.
+- Naka-save sa `%LOCALAPPDATA%\GameBooster\frozen.json` ang lahat ng binago. Kahit mag-crash o mawalan ng kuryente, ire-restore ito sa susunod na bukas ng app.
+
+## Release (para sa developer)
+Mag-push ng tag (`git tag v0.3.0 && git push origin v0.3.0`). Gagawin ng GitHub Actions ang exe at ang Release.
+
+## Build (para sa developer)
+```
+dotnet test tests/GameBooster.Tests
+dotnet publish src/GameBooster -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
+```
