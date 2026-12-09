@@ -297,6 +297,8 @@
                         <TextBlock x:Name="ProtectedInfo" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
 
                         <TextBlock Text="Itsura" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0"/>
+                        <CheckBox x:Name="TrayMinToggle" Content="I-hide sa tray kapag na-minimize" Margin="0,8,0,0" Checked="Tray_Changed" Unchecked="Tray_Changed"/>
+                        <CheckBox x:Name="TrayCloseToggle" Content="Ang X ay papunta sa tray (tuloy pa rin ang booster at Ctrl+Shift+G)" Margin="0,8,0,0" Checked="Tray_Changed" Unchecked="Tray_Changed"/>
                         <CheckBox x:Name="AnimToggle" Content="Boost animation (i-off sa sobrang lumang PC)" Margin="0,8,0,0"
                                   Checked="AnimToggle_Changed" Unchecked="AnimToggle_Changed"/>
 

@@ -18,6 +18,9 @@ Para sa lumang PC/laptop: nililinis ang RAM, nifi-freeze ang mabibigat na apps h
 - **Settings**: Whitelist, Dark/Light mode, wallpaper at kuryente effect, update, at Feedback/Rating (mapupunta sa GitHub Issues).
 - **Side panel (kaliwa)**: shortcut ng mga laro (may orange na tuldok, naka-Boost & Play) at ng kahit anong app. Pindutin ang **+** para magdagdag, right-click para tanggalin, at **☰** para palakihin.
 
+## Tray
+Kapag pinindot ang minimize o X, mapupunta ang app sa tray, malapit sa orasan, at tuloy pa rin ito. I-click ang icon para buksan. I-right-click para sa Turbo Panel, Boost, Restore at Exit. Pwedeng i-off sa Settings.
+
 ## Turbo Panel
 Pindutin ang **Ctrl+Shift+G** (o ang **Turbo Panel** button) para lumabas ang overlay sa kanan: CPU at GPU gauge, oras, battery, internet speed, Medium/High/Normal, shortcut ng apps, Linis RAM, Freeze top at Restore. Gumagana ito sa ibabaw ng laro kapag naka-Windowed o Borderless, hindi sa Exclusive Fullscreen.
 

@@ -87,6 +87,12 @@ public sealed class AppSettings
     public bool SideExpanded { get; set; }
 
     public bool AutoCheckUpdates { get; set; } = true;
+
+    /// <summary>Minimize goes to the tray instead of the taskbar.</summary>
+    public bool MinimizeToTray { get; set; } = true;
+    /// <summary>The X button hides to the tray; Exit is in the tray menu.</summary>
+    public bool CloseToTray { get; set; } = true;
+    public bool TrayHintShown { get; set; }
     public int LastRating { get; set; }
 }
 

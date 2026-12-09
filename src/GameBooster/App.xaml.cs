@@ -17,6 +17,9 @@ public partial class App : Application
     public static BoostEngine Engine { get; private set; } = null!;
     public static AppSettings Settings { get; private set; } = null!;
 
+    /// <summary>Set before a real exit so the window doesn't hide to the tray instead.</summary>
+    public static bool ShuttingDown { get; set; }
+
     private static Mutex? _single;
     private static bool _ownsMutex;
 
@@ -26,7 +29,7 @@ public partial class App : Application
         _single = new Mutex(true, "GameBooster.SingleInstance", out _ownsMutex);
         if (!_ownsMutex)
         {
-            MessageBox.Show("Bukas na ang Game Booster.", "Game Booster");
+            MessageBox.Show("Bukas na ang Game Booster. Tingnan ang icon nito sa tray, malapit sa orasan.", "Game Booster");
             Shutdown();
             return;
         }
@@ -91,6 +94,7 @@ public partial class App : Application
             var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true };
             if (elevated) psi.Verb = "runas";
             System.Diagnostics.Process.Start(psi);
+            ShuttingDown = true;
             Current.Shutdown();
             return true;
         }

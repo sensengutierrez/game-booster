@@ -37,6 +37,8 @@ public partial class MainWindow : Window
     private UpdateInfo? _update;
     private int _stars;
     private TurboPanel? _turbo;
+    private TrayIcon? _tray;
+    private bool _exiting;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
@@ -77,10 +79,19 @@ public partial class MainWindow : Window
         SetSideExpanded(App.Settings.SideExpanded);
         BuildStars();
         UpdInfo.Text = $"Version {Updater.Current}. Kinukuha ang update mula sa {Updater.RepoUrl}/releases";
-        StateChanged += (_, _) => PauseOrResumeEffects();
+        TrayMinToggle.IsChecked = App.Settings.MinimizeToTray;
+        TrayCloseToggle.IsChecked = App.Settings.CloseToTray;
+        SetupTray();
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized && App.Settings.MinimizeToTray) HideToTray();
+            PauseOrResumeEffects();
+        };
+        IsVisibleChanged += (_, _) => PauseOrResumeEffects();
         SourceInitialized += (_, _) => RegisterTurboHotkey();
         Closed += (_, _) =>
         {
+            _tray?.Dispose();
             if (_hotkeyOk) UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, HotkeyId);
         };
         if (App.Settings.AutoCheckUpdates)
@@ -525,6 +536,12 @@ public partial class MainWindow : Window
 
     private void OnClosingWindow(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (!_exiting && !App.ShuttingDown && App.Settings.CloseToTray)
+        {
+            e.Cancel = true;
+            HideToTray();
+            return;
+        }
         if (_session is null && !App.Engine.HasSomethingToRestore) return;
         var answer = MessageBox.Show(this,
             "Naka-boost pa. Kapag isinara ang Game Booster, ire-restore ang lahat ng apps. Isara na?",
@@ -537,7 +554,7 @@ public partial class MainWindow : Window
     /// <summary>Wallpaper and bolts stop while a game runs or the window is minimized.</summary>
     private void PauseOrResumeEffects()
     {
-        if (_session is not null || WindowState == WindowState.Minimized) _wall.Pause();
+        if (_session is not null || WindowState == WindowState.Minimized || !IsVisible) _wall.Pause();
         else _wall.Resume();
     }
 
@@ -1004,5 +1021,57 @@ public partial class MainWindow : Window
         {
             app.CanClick = true;
         }
+    }
+
+    // ---------- tray ----------
+
+    private void SetupTray()
+    {
+        _tray = new TrayIcon();
+        _tray.OpenRequested += ShowFromTray;
+        _tray.TurboRequested += () => { _turbo ??= new TurboPanel(this); _turbo.ShowPanel(); };
+        _tray.BoostRequested += async p =>
+        {
+            var r = await RunBoostAsync(p, null);
+            if (r is not null && !IsVisible)
+                _tray?.ShowTip($"Boost: {p}", $"+{r.FreedBytes / 1048576:N0} MB na-free, {r.Frozen} na-freeze");
+        };
+        _tray.RestoreRequested += async () =>
+        {
+            await RestoreAllAsync("Na-restore");
+            if (!IsVisible) _tray?.ShowTip("Game Booster", "Na-restore ang lahat ng apps.");
+        };
+        _tray.ExitRequested += () =>
+        {
+            _exiting = true;
+            ShowFromTray();
+            Close();
+        };
+    }
+
+    private void HideToTray()
+    {
+        Hide();
+        if (!App.Settings.TrayHintShown)
+        {
+            _tray?.ShowTip("Nasa tray ang Game Booster", "Tuloy pa rin ito. I-click ang icon para buksan, o Ctrl+Shift+G para sa Turbo Panel.");
+            App.Settings.TrayHintShown = true;
+            App.SaveSettings();
+        }
+    }
+
+    private void ShowFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void Tray_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        App.Settings.MinimizeToTray = TrayMinToggle.IsChecked == true;
+        App.Settings.CloseToTray = TrayCloseToggle.IsChecked == true;
+        App.SaveSettings();
     }
 }
