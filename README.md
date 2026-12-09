@@ -18,8 +18,11 @@ Para sa lumang PC/laptop: nililinis ang RAM, nifi-freeze ang mabibigat na apps h
 - **Settings**: Whitelist, Dark/Light mode, wallpaper at kuryente effect, update, at Feedback/Rating (mapupunta sa GitHub Issues).
 - **Side panel (kaliwa)**: shortcut ng mga laro (may orange na tuldok, naka-Boost & Play) at ng kahit anong app. Pindutin ang **+** para magdagdag, right-click para tanggalin, at **☰** para palakihin.
 
+## Turbo Panel
+Pindutin ang **Ctrl+Shift+G** (o ang **Turbo Panel** button) para lumabas ang overlay sa kanan: CPU at GPU gauge, oras, battery, internet speed, Medium/High/Normal, shortcut ng apps, Linis RAM, Freeze top at Restore. Gumagana ito sa ibabaw ng laro kapag naka-Windowed o Borderless, hindi sa Exclusive Fullscreen.
+
 ## Wallpaper
-Ikaw ang pipili ng pictures sa Settings (halimbawa: screenshots ng laro mo). Kinokopya ang mga ito sa `%LOCALAPPDATA%\GameBooster\wallpapers` at hindi kasama sa app o sa repo. Kusang humihinto ang wallpaper at effects habang naglalaro.
+May 4 na sariling wallpaper na gawa para sa app (Neon Storm, Turbine Core, Circuit Horizon, Nebula Drift). Pwede ka ring pumili ng sarili mong pictures gamit ang **Wallpaper** button sa taas (halimbawa: screenshots ng laro mo), at baguhin ang linaw ng panels sa Settings. Kinokopya ang sarili mong pictures sa `%LOCALAPPDATA%\GameBooster\wallpapers` at hindi kasama sa app o sa repo. Kusang humihinto ang wallpaper at effects habang naglalaro.
 
 ## Medium vs High
 | | Medium | High |
@@ -44,3 +47,6 @@ Palitan ang `<Version>` sa `src/GameBooster/GameBooster.csproj` (at ang `.github
 dotnet test tests/GameBooster.Tests
 dotnet publish src/GameBooster -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
 ```
+
+## Iba pang apps
+Nakalista sa `store/apps.json`. Lumalabas ito sa Settings ng app, may picture at Download button.

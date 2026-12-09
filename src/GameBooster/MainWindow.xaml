@@ -14,7 +14,7 @@
         <Image x:Name="WallB" Stretch="UniformToFill" Opacity="0" RenderTransformOrigin="0.5,0.5">
             <Image.RenderTransform><ScaleTransform/></Image.RenderTransform>
         </Image>
-        <Rectangle x:Name="WallDim" Fill="{DynamicResource Bg}" Opacity="0.62" Visibility="Collapsed"/>
+        <Rectangle x:Name="WallDim" Fill="{DynamicResource Bg}" Opacity="0.35" Visibility="Collapsed"/>
     </Grid>
     <!-- Electric "kuryente" effect behind the panels -->
     <Canvas x:Name="Electric" IsHitTestVisible="False" ClipToBounds="True"/>
@@ -75,6 +75,18 @@
                         <Button Style="{StaticResource Btn}" Content="I-update" Padding="10,3" Margin="0" Click="UpdateNow_Click"/>
                     </StackPanel>
                 </Border>
+                <Button x:Name="WallBtn" Style="{StaticResource Btn}" Click="WallBtn_Click" ToolTip="Palitan ang wallpaper">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#x1F5BC;" FontFamily="Segoe UI Emoji" Margin="0,0,6,0"/>
+                        <TextBlock Text="Wallpaper"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Btn}" Click="TurboPanel_Click" ToolTip="Turbo Panel (Ctrl+Shift+G)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#x26A1;" FontFamily="Segoe UI Emoji" Margin="0,0,6,0"/>
+                        <TextBlock Text="Turbo Panel"/>
+                    </StackPanel>
+                </Button>
                 <Button x:Name="AdminBtn" Style="{StaticResource Btn}" Content="Run as Admin" Click="AdminBtn_Click" Margin="0"
                         ToolTip="Kailangan ng admin para malinis ang standby RAM at ma-pause ang Windows Update habang naglalaro."/>
                 <Border x:Name="AdminBadge" Background="{DynamicResource Panel}" CornerRadius="8" Padding="12,6" Visibility="Collapsed">
@@ -295,11 +307,18 @@
                         </StackPanel>
 
                         <TextBlock Text="Wallpaper at effects" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0"/>
-                        <TextBlock Text="Pumili ng sarili mong pictures (halimbawa: screenshots ng laro mo). Papalit-palit ang mga ito na may mabagal na zoom. Kusang humihinto ang wallpaper at effects habang naglalaro para hindi makabagal." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,8"/>
+                        <TextBlock Text="Pumili sa mga gawa natin o sa sarili mong pictures (halimbawa: screenshots ng laro mo). Papalit-palit ang mga ito na may mabagal na zoom. Kusang humihinto ang wallpaper at effects habang naglalaro para hindi makabagal." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,8"/>
+                        <TextBlock Text="Gawa natin (i-click para i-on o i-off)" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                        <WrapPanel x:Name="BuiltinWalls" Margin="0,6,0,10"/>
                         <StackPanel Orientation="Horizontal">
                             <Button Style="{StaticResource Btn}" Content="Pumili ng pictures" Click="PickWallpaper_Click"/>
                             <Button Style="{StaticResource Btn}" Content="Alisin ang wallpaper" Click="ClearWallpaper_Click"/>
                             <TextBlock x:Name="WallInfo" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <TextBlock Text="Linaw ng panels" VerticalAlignment="Center" Width="120"/>
+                            <Slider x:Name="PanelSlider" Width="220" Minimum="40" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="PanelSlider_Changed"/>
+                            <TextBlock x:Name="PanelSliderText" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{DynamicResource Muted}"/>
                         </StackPanel>
                         <CheckBox x:Name="ElectricToggle" Content="Kuryente effect sa likod" Margin="0,10,0,0" Checked="ElectricToggle_Changed" Unchecked="ElectricToggle_Changed"/>
 
@@ -324,6 +343,36 @@
                             <Button Style="{StaticResource Btn}" Content="Kopyahin" Click="FbCopy_Click"/>
                             <TextBlock x:Name="FbStatus" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
                         </StackPanel>
+
+                        <DockPanel Margin="0,24,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="I-refresh" Margin="0" Click="StoreRefresh_Click"/>
+                            <TextBlock Text="Iba pang apps namin" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock x:Name="StoreStatus" Text="Pindutin ang I-refresh." Foreground="{DynamicResource Muted}" Margin="0,2,0,8" TextWrapping="Wrap"/>
+                        <ItemsControl x:Name="StoreList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="12" Margin="0,0,0,10">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="192" Height="108" CornerRadius="8" ClipToBounds="True" Margin="0,0,14,0">
+                                                <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+                                            </Border>
+                                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                <Button Style="{StaticResource Btn}" Content="{Binding ButtonText}" IsEnabled="{Binding CanClick}"
+                                                        Tag="{Binding}" Click="StoreBtn_Click" MinWidth="120" Margin="0"
+                                                        Background="{DynamicResource Accent}" Foreground="#0D1117" FontWeight="Bold"/>
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Platform}" FontSize="12" Foreground="{DynamicResource Cyan}" Margin="0,2,0,4"/>
+                                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12.5"/>
+                                                <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11.5" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
                         <TextBlock Text="Data" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0"/>
                         <TextBlock x:Name="DataInfo" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>

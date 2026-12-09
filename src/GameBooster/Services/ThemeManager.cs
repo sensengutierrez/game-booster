@@ -6,9 +6,9 @@ namespace GameBooster.Services;
 public static class ThemeManager
 {
     /// <summary>Swaps the theme brushes. With a wallpaper the panels turn see-through.</summary>
-    public static void Apply(bool dark, bool hasWallpaper)
+    public static void Apply(bool dark, bool hasWallpaper, int panelOpacityPercent = 72)
     {
-        byte a = hasWallpaper ? (byte)0xD0 : (byte)0xFF;
+        byte a = hasWallpaper ? (byte)Math.Round(Math.Clamp(panelOpacityPercent, 40, 100) * 2.55) : (byte)0xFF;
         if (dark)
         {
             Set("Bg", 0x0D1117, 0xFF);

@@ -76,6 +76,12 @@ public sealed class AppSettings
     public int WallpaperSeconds { get; set; } = 12;
     public bool ElectricEffect { get; set; } = true;
 
+    /// <summary>True once the built-in wallpapers were set up on first run.</summary>
+    public bool WallpaperDefaultsApplied { get; set; }
+
+    /// <summary>How solid the panels are over a wallpaper, 40 to 100 percent.</summary>
+    public int PanelOpacity { get; set; } = 72;
+
     /// <summary>Apps pinned to the side panel (games are shown there too).</summary>
     public List<QuickApp> QuickApps { get; set; } = new();
     public bool SideExpanded { get; set; }

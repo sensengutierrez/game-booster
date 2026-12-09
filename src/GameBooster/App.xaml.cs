@@ -47,8 +47,18 @@ public partial class App : Application
         DispatcherUnhandledException += OnCrash;
         AppDomain.CurrentDomain.UnhandledException += (_, _) => SafeRestore();
 
+        // First run with wallpapers: start with our own built-in set.
+        if (!Settings.WallpaperDefaultsApplied)
+        {
+            if (Settings.Wallpapers.Count == 0)
+                foreach (var w in BuiltinWallpapers.All)
+                    if (BuiltinWallpapers.Extract(w.File) is { } path) Settings.Wallpapers.Add(path);
+            Settings.WallpaperDefaultsApplied = true;
+            SaveSettings();
+        }
+
         base.OnStartup(e);
-        ThemeManager.Apply(Settings.DarkMode, Settings.Wallpapers.Count > 0);
+        ThemeManager.Apply(Settings.DarkMode, Settings.Wallpapers.Count > 0, Settings.PanelOpacity);
         new MainWindow().Show();
     }
 

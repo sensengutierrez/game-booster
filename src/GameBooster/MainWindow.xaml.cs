@@ -36,6 +36,15 @@ public partial class MainWindow : Window
     private WallpaperController _wall = null!;
     private UpdateInfo? _update;
     private int _stars;
+    private TurboPanel? _turbo;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    private const int HotkeyId = 0xB005, WM_HOTKEY = 0x0312;
+    private const uint MOD_CONTROL = 0x2, MOD_SHIFT = 0x4, MOD_NOREPEAT = 0x4000, VK_G = 0x47;
+    private bool _hotkeyOk;
 
     public MainWindow()
     {
@@ -62,11 +71,18 @@ public partial class MainWindow : Window
         ElectricToggle.IsChecked = App.Settings.ElectricEffect;
         AutoUpdToggle.IsChecked = App.Settings.AutoCheckUpdates;
         _wall = new WallpaperController(WallA, WallB, WallDim, Electric);
+        PanelSlider.Value = App.Settings.PanelOpacity;
+        PanelSliderText.Text = $"{App.Settings.PanelOpacity}%";
         ApplyWallpaper();
         SetSideExpanded(App.Settings.SideExpanded);
         BuildStars();
         UpdInfo.Text = $"Version {Updater.Current}. Kinukuha ang update mula sa {Updater.RepoUrl}/releases";
         StateChanged += (_, _) => PauseOrResumeEffects();
+        SourceInitialized += (_, _) => RegisterTurboHotkey();
+        Closed += (_, _) =>
+        {
+            if (_hotkeyOk) UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, HotkeyId);
+        };
         if (App.Settings.AutoCheckUpdates)
             Loaded += async (_, _) => { await Task.Delay(4000); await CheckUpdateAsync(silent: true); };
 
@@ -391,6 +407,7 @@ public partial class MainWindow : Window
     {
         if (!_ready || e.Source != Tabs) return;
         if (Tabs.SelectedIndex == 1) RefreshAnalyzer();
+        if (Tabs.SelectedIndex == 3 && !_storeLoaded) _ = LoadStoreAsync();
     }
 
     private async void RefreshAnalyzer()
@@ -527,8 +544,9 @@ public partial class MainWindow : Window
     private void ApplyWallpaper()
     {
         _wall.Configure(App.Settings.Wallpapers, App.Settings.WallpaperSeconds, App.Settings.Animations, App.Settings.ElectricEffect);
-        ThemeManager.Apply(App.Settings.DarkMode, _wall.HasPictures);
+        ThemeManager.Apply(App.Settings.DarkMode, _wall.HasPictures, App.Settings.PanelOpacity);
         WallInfo.Text = _wall.HasPictures ? $"{App.Settings.Wallpapers.Count} picture(s)" : "Walang wallpaper";
+        BuildBuiltinWalls();
         PauseOrResumeEffects();
     }
 
@@ -537,7 +555,73 @@ public partial class MainWindow : Window
         if (!_ready) return;
         App.Settings.DarkMode = ThemeDark.IsChecked == true;
         App.SaveSettings();
-        ThemeManager.Apply(App.Settings.DarkMode, _wall.HasPictures);
+        ThemeManager.Apply(App.Settings.DarkMode, _wall.HasPictures, App.Settings.PanelOpacity);
+    }
+
+    private void PanelSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_ready) return;
+        App.Settings.PanelOpacity = (int)PanelSlider.Value;
+        PanelSliderText.Text = $"{App.Settings.PanelOpacity}%";
+        App.SaveSettings();
+        ThemeManager.Apply(App.Settings.DarkMode, _wall.HasPictures, App.Settings.PanelOpacity);
+    }
+
+    private void BuildBuiltinWalls()
+    {
+        BuiltinWalls.Children.Clear();
+        foreach (var (file, name) in BuiltinWallpapers.All)
+        {
+            var path = BuiltinWallpapers.PathFor(file);
+            var on = App.Settings.Wallpapers.Contains(path, StringComparer.OrdinalIgnoreCase);
+            var thumb = new System.Windows.Media.Imaging.BitmapImage();
+            thumb.BeginInit();
+            thumb.UriSource = new Uri($"pack://application:,,,/Assets/Wallpapers/{file}");
+            thumb.DecodePixelWidth = 200;
+            thumb.EndInit();
+            var card = new StackPanel();
+            card.Children.Add(new Border
+            {
+                Width = 160, Height = 90, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(3),
+                BorderBrush = on ? (Brush)FindResource("Cyan") : Brushes.Transparent,
+                Background = new ImageBrush(thumb) { Stretch = Stretch.UniformToFill },
+            });
+            card.Children.Add(new TextBlock { Text = (on ? "✓ " : "") + name, Margin = new Thickness(2, 4, 0, 0), FontSize = 12 });
+            var btn = new Button { Style = (Style)FindResource("SideBtn"), Content = card, Margin = new Thickness(0, 0, 8, 0), ToolTip = on ? "Naka-on" : "I-click para idagdag" };
+            btn.Click += (_, _) => ToggleBuiltin(file);
+            BuiltinWalls.Children.Add(btn);
+        }
+    }
+
+    private void ToggleBuiltin(string file)
+    {
+        var path = BuiltinWallpapers.PathFor(file);
+        var existing = App.Settings.Wallpapers.FirstOrDefault(w => string.Equals(w, path, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null) App.Settings.Wallpapers.Remove(existing);
+        else if (BuiltinWallpapers.Extract(file) is { } p) App.Settings.Wallpapers.Add(p);
+        App.SaveSettings();
+        ApplyWallpaper();
+    }
+
+    private void WallBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu();
+        var next = new MenuItem { Header = "Susunod na wallpaper", IsEnabled = _wall.HasPictures };
+        next.Click += (_, _) => _wall.Next();
+        var pick = new MenuItem { Header = "Pumili ng sariling picture..." };
+        pick.Click += (_, _) => PickWallpaper_Click(this, new RoutedEventArgs());
+        var settings = new MenuItem { Header = "Wallpaper settings (gawa natin, linaw, effects)" };
+        settings.Click += (_, _) => Tabs.SelectedIndex = 3;
+        var off = new MenuItem { Header = "Alisin ang wallpaper", IsEnabled = _wall.HasPictures };
+        off.Click += (_, _) => ClearWallpaper_Click(this, new RoutedEventArgs());
+        menu.Items.Add(next);
+        menu.Items.Add(pick);
+        menu.Items.Add(settings);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(off);
+        menu.PlacementTarget = WallBtn;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
     }
 
     private void PickWallpaper_Click(object sender, RoutedEventArgs e)
@@ -809,6 +893,116 @@ public partial class MainWindow : Window
         catch
         {
             FbStatus.Text = "Hindi makopya ngayon, subukan ulit.";
+        }
+    }
+
+    // ---------- Turbo Panel ----------
+
+    private void RegisterTurboHotkey()
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        _hotkeyOk = RegisterHotKey(hwnd, HotkeyId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_G);
+        System.Windows.Interop.HwndSource.FromHwnd(hwnd)?.AddHook((IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) =>
+        {
+            if (msg == WM_HOTKEY && w.ToInt32() == HotkeyId)
+            {
+                ToggleTurbo();
+                handled = true;
+            }
+            return IntPtr.Zero;
+        });
+    }
+
+    private void ToggleTurbo()
+    {
+        _turbo ??= new TurboPanel(this);
+        _turbo.Toggle();
+    }
+
+    private void TurboPanel_Click(object sender, RoutedEventArgs e)
+    {
+        _turbo ??= new TurboPanel(this);
+        _turbo.ShowPanel();
+    }
+
+    // ---------- other apps (store) ----------
+
+    private bool _storeLoaded;
+
+    private async void StoreRefresh_Click(object sender, RoutedEventArgs e) => await LoadStoreAsync();
+
+    private async Task LoadStoreAsync()
+    {
+        StoreStatus.Text = "Kinukuha ang listahan...";
+        try
+        {
+            var apps = await AppStore.LoadAsync();
+            UpdateInfo? latest = null;
+            try { latest = await Updater.CheckAsync(); } catch { }
+            foreach (var a in apps)
+            {
+                if (a.Status == "soon")
+                {
+                    a.ButtonText = "Malapit na";
+                    a.CanClick = false;
+                }
+                else if (a.IsSelf)
+                {
+                    _update ??= latest;
+                    a.ButtonText = latest is null ? "Naka-install ✓" : $"I-update ({latest.Tag})";
+                    a.CanClick = latest is not null;
+                    a.Note = $"Naka-install: v{Updater.Current}";
+                }
+            }
+            StoreList.ItemsSource = apps;
+            StoreStatus.Text = $"Mada-download sa {AppStore.DownloadDir}";
+            _storeLoaded = true;
+        }
+        catch (Exception ex)
+        {
+            StoreStatus.Text = "Hindi makuha ang listahan (may internet ba?): " + ex.Message;
+        }
+    }
+
+    private async void StoreBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not StoreApp app) return;
+
+        if (app.IsSelf)
+        {
+            UpdateNow_Click(sender, e);
+            return;
+        }
+        if (app.LocalPath is { } done && (File.Exists(done) || Directory.Exists(done)))
+        {
+            OpenUrl(done); // opens the folder or the file
+            return;
+        }
+
+        app.CanClick = false;
+        app.ButtonText = "Hinahanap...";
+        try
+        {
+            var target = await AppStore.ResolveAsync(app);
+            if (target is null)
+            {
+                app.ButtonText = "Wala pang file";
+                app.Note = "Wala pang download para sa app na ito.";
+                return;
+            }
+            var progress = new Progress<double>(p => app.ButtonText = $"{p * 100:0}%");
+            app.LocalPath = await AppStore.DownloadAsync(target.Value.url, target.Value.fileName, progress);
+            app.ButtonText = "Buksan";
+            app.Note = "Na-download sa: " + app.LocalPath;
+        }
+        catch (Exception ex)
+        {
+            app.ButtonText = "Subukan ulit";
+            app.Note = "Hindi na-download: " + ex.Message;
+        }
+        finally
+        {
+            app.CanClick = true;
         }
     }
 }

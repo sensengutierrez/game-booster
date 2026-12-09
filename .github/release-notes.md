@@ -1,14 +1,11 @@
-## Game Booster v0.2.0
+## Game Booster v0.3.0
 
-**Paano i-install:** i-download ang `GameBooster-v0.2.0-win-x64.zip` sa ibaba, i-right-click > Extract All, tapos buksan ang `GameBooster.exe`. Kung lumabas ang "Windows protected your PC", pindutin ang More info > Run anyway.
+**Paano i-install:** kung may v0.2.0 ka na, pindutin lang ang **I-update** sa taas ng app. Kung wala pa, i-download ang `GameBooster-v0.3.0-win-x64.zip` sa ibaba, i-Extract All, at buksan ang `GameBooster.exe`.
 
 ### Bago
-- Wallpaper mula sa sarili mong pictures (crossfade + mabagal na zoom)
-- Kuryente effect sa likod at burst habang nagbo-boost
-- Dark at Light mode
-- Side panel para sa mga laro at apps
-- Feedback, rating at bug report (papunta sa Issues)
-- Auto-update mula sa Releases
-- Humihinto ang wallpaper at effects habang naglalaro
+- **Turbo Panel**: PC overlay na may CPU at GPU gauge, oras, battery, internet speed, Medium/High/Normal mode, shortcut ng apps, at mabilis na Linis RAM, Freeze top at Restore. Buksan gamit ang **Ctrl+Shift+G** o ang Turbo Panel button.
+- **4 na sariling wallpaper**: Neon Storm, Turbine Core, Circuit Horizon, Nebula Drift
+- **Wallpaper button** sa taas at **Linaw ng panels** slider sa Settings
+- **Iba pang apps namin** sa Settings: may picture, at isang click lang ang Download sa loob ng app
 
-Para sa Windows 10 at 11, 64-bit.
+Para sa Windows 10 at 11, 64-bit. Gumagana ang Turbo Panel sa ibabaw ng laro kapag naka-Windowed o Borderless ito, hindi sa Exclusive Fullscreen.

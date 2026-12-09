@@ -55,6 +55,15 @@ public sealed class WallpaperController
 
     public void SetBoltColor(Color c) => _boltColor = c;
 
+    /// <summary>Shows the next picture now and restarts the timer.</summary>
+    public void Next()
+    {
+        if (!HasPictures || _paused) return;
+        _slide.Stop();
+        NextPicture();
+        _slide.Start();
+    }
+
     public void Pause()
     {
         _paused = true;

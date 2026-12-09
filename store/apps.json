@@ -1,0 +1,21 @@
+[
+  {
+    "id": "game-booster-windows",
+    "self": true,
+    "name": "Game Booster (Windows)",
+    "description": "Freeze ng mabibigat na apps, linis ng RAM, Turbo Panel at Boost & Play para sa lumang PC.",
+    "platform": "Windows",
+    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/game-booster-windows.png",
+    "release": "sensengutierrez/game-booster",
+    "asset": "-win-x64.zip",
+    "status": "available"
+  },
+  {
+    "id": "game-booster-android",
+    "name": "Game Booster (Android)",
+    "description": "Bersyon para sa phone. Ginagawa pa: lalabas dito ang Download kapag handa na.",
+    "platform": "Android",
+    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/game-booster-android.png",
+    "status": "soon"
+  }
+]
