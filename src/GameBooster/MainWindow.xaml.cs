@@ -114,6 +114,21 @@ public partial class MainWindow : Window
         OnTick();
         StartIdleSpin();
         Closing += OnClosingWindow;
+        Root.SizeChanged += (_, _) => FitToWindow();
+    }
+
+    // Layout is designed for about 1000 x 640. In a smaller window (restored, or a laptop at 125% scaling)
+    // shrink everything evenly instead of squeezing the text.
+    private const double DesignW = 1000, DesignH = 640;
+
+    private void FitToWindow()
+    {
+        var w = Root.ActualWidth;
+        var h = Root.ActualHeight;
+        if (w <= 0 || h <= 0) return;
+        var scale = Math.Clamp(Math.Min(w / DesignW, h / DesignH), 0.66, 1.0);
+        if (Math.Abs(UiScale.ScaleX - scale) < 0.005) return;
+        UiScale.ScaleX = UiScale.ScaleY = scale;
     }
 
     // ---------- live stats ----------

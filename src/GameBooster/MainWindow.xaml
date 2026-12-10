@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:GameBooster.Core;assembly=GameBooster.Core"
-        Title="Game Booster" Width="1040" Height="680" MinWidth="900" MinHeight="600"
+        Title="Game Booster" Width="1040" Height="680" MinWidth="720" MinHeight="480"
         Background="{DynamicResource Bg}" WindowStartupLocation="CenterScreen"
         Icon="Assets/icon.ico">
     <Grid x:Name="Root">
@@ -19,7 +19,9 @@
     <!-- Electric "kuryente" effect behind the panels -->
     <Canvas x:Name="Electric" IsHitTestVisible="False" ClipToBounds="True"/>
 
-    <Grid>
+    <!-- Scales down as one piece when the window is small, so text never gets squeezed -->
+    <Grid x:Name="Content">
+    <Grid.LayoutTransform><ScaleTransform x:Name="UiScale" ScaleX="1" ScaleY="1"/></Grid.LayoutTransform>
     <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="*"/>
@@ -59,40 +61,40 @@
                 <TextBlock Text="GAME" FontSize="24" FontWeight="Black" Foreground="{DynamicResource Cyan}"/>
                 <TextBlock Text=" BOOSTER" FontSize="24" FontWeight="Black"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Border Background="{DynamicResource Panel}" CornerRadius="8" Padding="12,6" Margin="0,0,8,0">
+            <WrapPanel x:Name="HeaderRight" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Border Background="{DynamicResource Panel}" CornerRadius="8" Padding="12,6" Margin="0,3,8,3">
                     <TextBlock x:Name="HdrRam" Text="RAM --" FontSize="13"/>
                 </Border>
-                <Border Background="{DynamicResource Panel}" CornerRadius="8" Padding="12,6" Margin="0,0,8,0">
+                <Border Background="{DynamicResource Panel}" CornerRadius="8" Padding="12,6" Margin="0,3,8,3">
                     <TextBlock x:Name="HdrCpu" Text="CPU --" FontSize="13"/>
                 </Border>
-                <Border Background="{DynamicResource Panel}" CornerRadius="8" Padding="12,6" Margin="0,0,8,0">
+                <Border Background="{DynamicResource Panel}" CornerRadius="8" Padding="12,6" Margin="0,3,8,3">
                     <TextBlock x:Name="HdrHealth" Text="Health --" FontSize="13"/>
                 </Border>
-                <Border x:Name="UpdateBanner" Background="{DynamicResource Panel}" BorderBrush="{StaticResource Good}" BorderThickness="1" CornerRadius="8" Padding="10,3" Margin="0,0,8,0" Visibility="Collapsed">
+                <Border x:Name="UpdateBanner" Background="{DynamicResource Panel}" BorderBrush="{StaticResource Good}" BorderThickness="1" CornerRadius="8" Padding="10,3" Margin="0,3,8,3" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="UpdateText" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Good}" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="UpdateText" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Good}" Margin="0,3,8,3"/>
                         <Button Style="{StaticResource Btn}" Content="I-update" Padding="10,3" Margin="0" Click="UpdateNow_Click"/>
                     </StackPanel>
                 </Border>
-                <Button x:Name="WallBtn" Style="{StaticResource Btn}" Click="WallBtn_Click" ToolTip="Palitan ang wallpaper">
+                <Button x:Name="WallBtn" Style="{StaticResource Btn}" Margin="0,3,8,3" Click="WallBtn_Click" ToolTip="Palitan ang wallpaper">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#x1F5BC;" FontFamily="Segoe UI Emoji" Margin="0,0,6,0"/>
                         <TextBlock Text="Wallpaper"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource Btn}" Click="TurboPanel_Click" ToolTip="Turbo Panel (Ctrl+Shift+G)">
+                <Button Style="{StaticResource Btn}" Margin="0,3,8,3" Click="TurboPanel_Click" ToolTip="Turbo Panel (Ctrl+Shift+G)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#x26A1;" FontFamily="Segoe UI Emoji" Margin="0,0,6,0"/>
                         <TextBlock Text="Turbo Panel"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="AdminBtn" Style="{StaticResource Btn}" Content="Run as Admin" Click="AdminBtn_Click" Margin="0"
+                <Button x:Name="AdminBtn" Style="{StaticResource Btn}" Content="Run as Admin" Click="AdminBtn_Click" Margin="0,3,0,3"
                         ToolTip="Kailangan ng admin para malinis ang standby RAM at ma-pause ang Windows Update habang naglalaro."/>
                 <Border x:Name="AdminBadge" Background="{DynamicResource Panel}" CornerRadius="8" Padding="12,6" Visibility="Collapsed">
                     <TextBlock Text="Admin ✓" FontSize="13" Foreground="{StaticResource Good}"/>
                 </Border>
-            </StackPanel>
+            </WrapPanel>
         </DockPanel>
 
         <TabControl x:Name="Tabs" Grid.Row="1" SelectionChanged="Tabs_SelectionChanged">
