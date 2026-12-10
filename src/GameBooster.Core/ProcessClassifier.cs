@@ -40,11 +40,11 @@ public sealed class ProcessClassifier
 
     public static string Label(ProcessCategory c) => c switch
     {
-        ProcessCategory.Protected => "Huwag galawin",
+        ProcessCategory.Protected => L.P("Huwag galawin", "Never touch"),
         ProcessCategory.Whitelisted => "Whitelist",
-        ProcessCategory.Game => "Laro",
-        ProcessCategory.SafeToFreeze => "Ligtas i-freeze",
-        ProcessCategory.CanFreeze => "Pwede i-freeze",
+        ProcessCategory.Game => L.P("Laro", "Game"),
+        ProcessCategory.SafeToFreeze => L.P("Ligtas i-freeze", "Safe to freeze"),
+        ProcessCategory.CanFreeze => L.P("Pwede i-freeze", "Can freeze"),
         _ => "",
     };
 

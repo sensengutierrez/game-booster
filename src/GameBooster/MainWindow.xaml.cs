@@ -9,6 +9,7 @@ using GameBooster.Core;
 using GameBooster.Services;
 using Microsoft.Win32;
 using Shapes = System.Windows.Shapes;
+using Forms = System.Windows.Forms;
 
 namespace GameBooster;
 
@@ -38,6 +39,7 @@ public partial class MainWindow : Window
     private int _stars;
     private TurboPanel? _turbo;
     private TrayIcon? _tray;
+    private EdgePanel? _edge;
     private bool _exiting;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -63,9 +65,9 @@ public partial class MainWindow : Window
 
         AnimToggle.IsChecked = App.Settings.Animations;
         ProtectedInfo.Text =
-            $"{ProtectedProcesses.All.Count} system, security, driver, anti-cheat at game launcher processes ang hindi kailanman gagalawin. " +
-            "Kasama rin ang lahat ng Windows services at mga app sa loob ng Windows folder.";
-        DataInfo.Text = $"Settings at restore file: {App.DataDir}";
+            L.P($"{ProtectedProcesses.All.Count} system, security, driver, anti-cheat at game launcher processes ang hindi kailanman gagalawin. Kasama rin ang lahat ng Windows services at mga app sa loob ng Windows folder.",
+            $"{ProtectedProcesses.All.Count} system, security, driver, anti-cheat and game launcher processes are never touched, plus all Windows services and apps inside the Windows folder.");
+        DataInfo.Text = L.P($"Settings at restore file: {App.DataDir}", $"Settings and restore file: {App.DataDir}");
         RefreshWhitelist();
         RefreshGames();
 
@@ -78,9 +80,16 @@ public partial class MainWindow : Window
         ApplyWallpaper();
         SetSideExpanded(App.Settings.SideExpanded);
         BuildStars();
-        UpdInfo.Text = $"Version {Updater.Current}. Kinukuha ang update mula sa {Updater.RepoUrl}/releases";
+        UpdInfo.Text = L.P($"Version {Updater.Current}. Kinukuha ang update mula sa {Updater.RepoUrl}/releases", $"Version {Updater.Current}. Updates come from {Updater.RepoUrl}/releases");
         TrayMinToggle.IsChecked = App.Settings.MinimizeToTray;
         TrayCloseToggle.IsChecked = App.Settings.CloseToTray;
+        SoundToggle.IsChecked = App.Settings.Sounds;
+        LaunchAnimToggle.IsChecked = App.Settings.LaunchAnimation;
+        StartupToggle.IsChecked = App.Settings.StartWithWindows;
+        (L.En ? LangEn : LangFil).IsChecked = true;
+        EdgeToggle.IsChecked = App.Settings.EdgePanel;
+        (App.Settings.EdgeDock switch { "Left" => DockLeft, "Bottom" => DockBottom, _ => DockRight }).IsChecked = true;
+        if (L.En) UiText.Translate(this);
         SetupTray();
         StateChanged += (_, _) =>
         {
@@ -92,6 +101,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _tray?.Dispose();
+            _edge?.Close();
             if (_hotkeyOk) UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, HotkeyId);
         };
         if (App.Settings.AutoCheckUpdates)
@@ -100,6 +110,7 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) => OnTick();
         _timer.Start();
         _ready = true;
+        ShowEdgePanel(App.Settings.EdgePanel);
         OnTick();
         StartIdleSpin();
         Closing += OnClosingWindow;
@@ -113,7 +124,7 @@ public partial class MainWindow : Window
         _lastCpu = App.Monitor.GetCpuPercent();
         var score = HealthAnalyzer.Score(mem.UsedPercent, _lastCpu);
 
-        HdrRam.Text = $"RAM {mem.UsedPercent:0}%  ·  {mem.AvailableBytes / 1073741824.0:0.0} GB libre";
+        HdrRam.Text = $"RAM {mem.UsedPercent:0}%  ·  {mem.AvailableBytes / 1073741824.0:0.0} GB " + L.P("libre", "free");
         HdrCpu.Text = $"CPU {_lastCpu:0}%";
         HdrHealth.Text = $"Health {score}";
         HdrHealth.Foreground = (Brush)FindResource(score >= 80 ? "Good" : score >= 55 ? "Warn" : "Bad");
@@ -176,7 +187,7 @@ public partial class MainWindow : Window
     private void StartBoostAnimation()
     {
         GaugeFreed.Text = "";
-        GaugeSmall.Text = "Nagbo-boost...";
+        GaugeSmall.Text = L.P("Nagbo-boost...", "Boosting...");
         if (!App.Settings.Animations) return;
         _wall.Burst(Gauge.TranslatePoint(new Point(150, 150), Electric));
         RingRotate.BeginAnimation(RotateTransform.AngleProperty, Spin(1.0));
@@ -188,7 +199,7 @@ public partial class MainWindow : Window
 
     private void StopBoostAnimation()
     {
-        GaugeSmall.Text = "RAM ginagamit";
+        GaugeSmall.Text = L.P("RAM ginagamit", "RAM in use");
         Blades.BeginAnimation(OpacityProperty, new DoubleAnimation(0.18, TimeSpan.FromMilliseconds(600)));
         Glow.BeginAnimation(OpacityProperty, new DoubleAnimation(0.06, TimeSpan.FromMilliseconds(600)));
         StartIdleSpin();
@@ -258,7 +269,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StopBoostAnimation();
-            BoostLog.Text = "Nagka-error habang nagbo-boost: " + ex.Message;
+            BoostLog.Text = L.P("Nagka-error habang nagbo-boost: ", "Error while boosting: ") + ex.Message;
             return null;
         }
         finally
@@ -273,18 +284,18 @@ public partial class MainWindow : Window
         var lines = new List<string>
         {
             $"Profile: {r.Profile}",
-            $"RAM na-free: {r.FreedBytes / 1048576:N0} MB",
-            $"Na-trim ang RAM ng {r.Trimmed} background apps",
+            L.P($"RAM na-free: {r.FreedBytes / 1048576:N0} MB", $"RAM freed: {r.FreedBytes / 1048576:N0} MB"),
+            L.P($"Na-trim ang RAM ng {r.Trimmed} background apps", $"Trimmed the RAM of {r.Trimmed} background apps"),
         };
-        if (r.Profile == BoostProfile.High) lines.Add($"Na-freeze: {r.Frozen} apps");
-        if (r.StandbyPurged) lines.Add("Nalinis ang standby RAM");
+        if (r.Profile == BoostProfile.High) lines.Add(L.P($"Na-freeze: {r.Frozen} apps", $"Frozen: {r.Frozen} apps"));
+        if (r.StandbyPurged) lines.Add(L.P("Nalinis ang standby RAM", "Standby RAM cleared"));
         if (r.PowerSwitched) lines.Add("Power plan: High Performance");
-        if (r.ServicesPaused > 0) lines.Add($"Na-pause: {r.ServicesPaused} background services");
+        if (r.ServicesPaused > 0) lines.Add(L.P($"Na-pause: {r.ServicesPaused} background services", $"Paused: {r.ServicesPaused} background services"));
         lines.AddRange(r.Notes);
         return string.Join("\n", lines);
     }
 
-    private async void RestoreBtn_Click(object sender, RoutedEventArgs e) => await RestoreAllAsync("Na-restore");
+    private async void RestoreBtn_Click(object sender, RoutedEventArgs e) => await RestoreAllAsync(L.P("Na-restore", "Restored"));
 
     private async Task RestoreAllAsync(string prefix)
     {
@@ -292,7 +303,7 @@ public partial class MainWindow : Window
         var n = await Task.Run(App.Engine.Restore);
         RestoreBtn.IsEnabled = true;
         GaugeFreed.Text = "";
-        BoostLog.Text = $"{prefix}: {n} app ang na-unfreeze. Ibinalik ang power plan at services.";
+        BoostLog.Text = L.P($"{prefix}: {n} app ang na-unfreeze. Ibinalik ang power plan at services.", $"{prefix}: unfroze {n} apps. Power plan and services are back.");
         if (Tabs.SelectedIndex == 1) RefreshAnalyzer();
     }
 
@@ -308,7 +319,7 @@ public partial class MainWindow : Window
 
     private void AddGame_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Filter = "Laro (*.exe)|*.exe", Title = "Piliin ang .exe ng laro" };
+        var dlg = new OpenFileDialog { Filter = L.P("Laro (*.exe)|*.exe", "Game (*.exe)|*.exe"), Title = L.P("Piliin ang .exe ng laro", "Pick the game's .exe") };
         if (dlg.ShowDialog(this) != true) return;
         if (App.Settings.Games.Any(g => string.Equals(g.ExePath, dlg.FileName, StringComparison.OrdinalIgnoreCase)))
             return;
@@ -353,12 +364,12 @@ public partial class MainWindow : Window
     {
         if (_session is not null)
         {
-            MessageBox.Show(this, $"Naglalaro ka pa ng {_session.GameName}. Tapusin muna iyon.", "Game Booster");
+            MessageBox.Show(this, L.P($"Naglalaro ka pa ng {_session.GameName}. Tapusin muna iyon.", $"You are still playing {_session.GameName}. Finish that first."), "Game Booster");
             return;
         }
         if (!File.Exists(g.ExePath))
         {
-            MessageBox.Show(this, "Hindi makita ang file:\n" + g.ExePath, "Game Booster");
+            MessageBox.Show( L.P("Hindi makita ang file:\n", "File not found:\n") + g.ExePath, "Game Booster");
             return;
         }
 
@@ -369,13 +380,13 @@ public partial class MainWindow : Window
         var session = new GameSession(g, BoostPlan.For(g.Profile).GamePriority);
         if (!session.Launch())
         {
-            await RestoreAllAsync("Hindi nabuksan ang laro, na-restore");
+            await RestoreAllAsync(L.P("Hindi nabuksan ang laro, na-restore", "The game did not open, restored"));
             return;
         }
         _session = session;
         PauseOrResumeEffects();
         SessionBar.Visibility = Visibility.Visible;
-        SessionText.Text = $"Binubuksan ang {g.Name} ({g.Profile})...";
+        SessionText.Text = L.P($"Binubuksan ang {g.Name} ({g.Profile})...", $"Opening {g.Name} ({g.Profile})...");
     }
 
     private void TickSession()
@@ -384,22 +395,22 @@ public partial class MainWindow : Window
         switch (s.Tick())
         {
             case SessionState.WaitingForGame:
-                SessionText.Text = $"Hinihintay bumukas ang {s.GameName}...";
+                SessionText.Text = L.P($"Hinihintay bumukas ang {s.GameName}...", $"Waiting for {s.GameName} to open...");
                 break;
             case SessionState.Running:
-                SessionText.Text = $"Naglalaro: {s.GameName}  ·  {s.PlayTime:hh\\:mm\\:ss}  ·  naka-boost";
+                SessionText.Text = L.P($"Naglalaro: {s.GameName}  ·  {s.PlayTime:hh\\:mm\\:ss}  ·  naka-boost", $"Playing: {s.GameName}  ·  {s.PlayTime:hh\\:mm\\:ss}  ·  boosted");
                 break;
             case SessionState.Ended:
                 _session = null;
                 PauseOrResumeEffects();
                 SessionBar.Visibility = Visibility.Collapsed;
-                _ = RestoreAllAsync($"Tapos na ang {s.GameName} ({s.PlayTime:hh\\:mm\\:ss}), na-restore");
+                _ = RestoreAllAsync(L.P($"Tapos na ang {s.GameName} ({s.PlayTime:hh\\:mm\\:ss}), na-restore", $"{s.GameName} finished ({s.PlayTime:hh\\:mm\\:ss}), restored"));
                 break;
             case SessionState.GameNotFound:
                 _session = null;
                 PauseOrResumeEffects();
                 SessionBar.Visibility = Visibility.Visible;
-                SessionText.Text = "Hindi ko makita ang process ng laro (baka launcher ang napili). Naka-boost pa rin; pindutin ang Restore pagkatapos.";
+                SessionText.Text = L.P("Hindi ko makita ang process ng laro (baka launcher ang napili). Naka-boost pa rin; pindutin ang Restore pagkatapos.", "Can't find the game's process (maybe a launcher was picked). Still boosted; press Restore when done.");
                 break;
         }
     }
@@ -409,7 +420,7 @@ public partial class MainWindow : Window
         _session = null;
         PauseOrResumeEffects();
         SessionBar.Visibility = Visibility.Collapsed;
-        await RestoreAllAsync("Na-restore");
+        await RestoreAllAsync(L.P("Na-restore", "Restored"));
     }
 
     // ---------- analyzer ----------
@@ -417,6 +428,7 @@ public partial class MainWindow : Window
     private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_ready || e.Source != Tabs) return;
+        if (L.En) Dispatcher.BeginInvoke(() => UiText.Translate(this), System.Windows.Threading.DispatcherPriority.Loaded);
         if (Tabs.SelectedIndex == 1) RefreshAnalyzer();
         if (Tabs.SelectedIndex == 3 && !_storeLoaded) _ = LoadStoreAsync();
     }
@@ -446,7 +458,7 @@ public partial class MainWindow : Window
                 {
                     Info = p,
                     Label = ProcessClassifier.Label(cls.Classify(p)),
-                    Status = frozen.Contains(p.Pid) ? "Naka-freeze" : "Tumatakbo",
+                    Status = frozen.Contains(p.Pid) ? L.P("Naka-freeze", "Frozen") : L.P("Tumatakbo", "Running"),
                 })
                 .ToList();
             ProcGrid.ItemsSource = rows;
@@ -460,27 +472,27 @@ public partial class MainWindow : Window
 
     private void FreezeSel_Click(object sender, RoutedEventArgs e)
     {
-        if (ProcGrid.SelectedItem is not ProcRow row) { AnStatus.Text = "Pumili muna ng app sa listahan."; return; }
+        if (ProcGrid.SelectedItem is not ProcRow row) { AnStatus.Text = L.P("Pumili muna ng app sa listahan.", "Pick an app from the list first."); return; }
         var cls = App.Engine.MakeClassifier(App.Settings);
         AnStatus.Text = App.Engine.FreezeOne(row.Info, cls)
-            ? $"Na-freeze ang {row.Name}."
-            : $"Hindi pwedeng i-freeze ang {row.Name} ({row.Label}).";
+            ? L.P($"Na-freeze ang {row.Name}.", $"Froze {row.Name}.")
+            : L.P($"Hindi pwedeng i-freeze ang {row.Name} ({row.Label}).", $"{row.Name} can't be frozen ({row.Label}).");
         RefreshAnalyzer();
     }
 
     private void ResumeSel_Click(object sender, RoutedEventArgs e)
     {
-        if (ProcGrid.SelectedItem is not ProcRow row) { AnStatus.Text = "Pumili muna ng app sa listahan."; return; }
+        if (ProcGrid.SelectedItem is not ProcRow row) { AnStatus.Text = L.P("Pumili muna ng app sa listahan.", "Pick an app from the list first."); return; }
         App.Engine.ResumeOne(row.Info.Pid);
-        AnStatus.Text = $"Tumatakbo na ulit ang {row.Name}.";
+        AnStatus.Text = L.P($"Tumatakbo na ulit ang {row.Name}.", $"{row.Name} is running again.");
         RefreshAnalyzer();
     }
 
     private void WhitelistSel_Click(object sender, RoutedEventArgs e)
     {
-        if (ProcGrid.SelectedItem is not ProcRow row) { AnStatus.Text = "Pumili muna ng app sa listahan."; return; }
+        if (ProcGrid.SelectedItem is not ProcRow row) { AnStatus.Text = L.P("Pumili muna ng app sa listahan.", "Pick an app from the list first."); return; }
         AddToWhitelist(row.Name);
-        AnStatus.Text = $"Naka-whitelist na ang {row.Name}.";
+        AnStatus.Text = L.P($"Naka-whitelist na ang {row.Name}.", $"{row.Name} is now whitelisted.");
         RefreshAnalyzer();
     }
 
@@ -528,7 +540,7 @@ public partial class MainWindow : Window
     {
         if (_session is not null || App.Engine.HasSomethingToRestore)
         {
-            MessageBox.Show(this, "Mag-Restore muna bago i-restart bilang Admin.", "Game Booster");
+            MessageBox.Show(this, L.P("Mag-Restore muna bago i-restart bilang Admin.", "Restore first before restarting as Admin."), "Game Booster");
             return;
         }
         App.RestartElevated();
@@ -544,7 +556,7 @@ public partial class MainWindow : Window
         }
         if (_session is null && !App.Engine.HasSomethingToRestore) return;
         var answer = MessageBox.Show(this,
-            "Naka-boost pa. Kapag isinara ang Game Booster, ire-restore ang lahat ng apps. Isara na?",
+            L.P("Naka-boost pa. Kapag isinara ang Game Booster, ire-restore ang lahat ng apps. Isara na?", "Still boosted. Closing Game Booster will restore all apps. Close now?"),
             "Game Booster", MessageBoxButton.YesNo);
         if (answer != MessageBoxResult.Yes) e.Cancel = true;
     }
@@ -562,7 +574,7 @@ public partial class MainWindow : Window
     {
         _wall.Configure(App.Settings.Wallpapers, App.Settings.WallpaperSeconds, App.Settings.Animations, App.Settings.ElectricEffect);
         ThemeManager.Apply(App.Settings.DarkMode, _wall.HasPictures, App.Settings.PanelOpacity);
-        WallInfo.Text = _wall.HasPictures ? $"{App.Settings.Wallpapers.Count} picture(s)" : "Walang wallpaper";
+        WallInfo.Text = _wall.HasPictures ? $"{App.Settings.Wallpapers.Count} picture(s)" : L.P("Walang wallpaper", "No wallpaper");
         BuildBuiltinWalls();
         PauseOrResumeEffects();
     }
@@ -623,13 +635,13 @@ public partial class MainWindow : Window
     private void WallBtn_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu();
-        var next = new MenuItem { Header = "Susunod na wallpaper", IsEnabled = _wall.HasPictures };
+        var next = new MenuItem { Header = L.P("Susunod na wallpaper", "Next wallpaper"), IsEnabled = _wall.HasPictures };
         next.Click += (_, _) => _wall.Next();
-        var pick = new MenuItem { Header = "Pumili ng sariling picture..." };
+        var pick = new MenuItem { Header = L.P("Pumili ng sariling picture...", "Pick your own picture...") };
         pick.Click += (_, _) => PickWallpaper_Click(this, new RoutedEventArgs());
-        var settings = new MenuItem { Header = "Wallpaper settings (gawa natin, linaw, effects)" };
+        var settings = new MenuItem { Header = L.P("Wallpaper settings (gawa natin, linaw, effects)", "Wallpaper settings (ours, opacity, effects)") };
         settings.Click += (_, _) => Tabs.SelectedIndex = 3;
-        var off = new MenuItem { Header = "Alisin ang wallpaper", IsEnabled = _wall.HasPictures };
+        var off = new MenuItem { Header = L.P("Alisin ang wallpaper", "Remove wallpaper"), IsEnabled = _wall.HasPictures };
         off.Click += (_, _) => ClearWallpaper_Click(this, new RoutedEventArgs());
         menu.Items.Add(next);
         menu.Items.Add(pick);
@@ -647,7 +659,7 @@ public partial class MainWindow : Window
         {
             Filter = "Pictures (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp",
             Multiselect = true,
-            Title = "Pumili ng pictures para sa wallpaper",
+            Title = L.P("Pumili ng pictures para sa wallpaper", "Pick pictures for the wallpaper"),
         };
         if (dlg.ShowDialog(this) != true) return;
 
@@ -706,11 +718,11 @@ public partial class MainWindow : Window
         SideItems.Children.Clear();
         foreach (var g in App.Settings.Games)
             SideItems.Children.Add(SideButton(g.Name, g.ExePath, $"Boost & Play: {g.Name} ({g.Profile})", isGame: true,
-                async () => await PlayAsync(g), null));
+                async () => await PlayFromEdge(g, playFx: true), null));
         foreach (var a in App.Settings.QuickApps)
-            SideItems.Children.Add(SideButton(a.Name, a.Path, $"Buksan: {a.Name}", isGame: false,
-                () => { LaunchQuickApp(a); return Task.CompletedTask; },
-                () => { App.Settings.QuickApps.Remove(a); App.SaveSettings(); RefreshSide(); }));
+            SideItems.Children.Add(SideButton(a.Name, a.Path, L.P($"Buksan: {a.Name}", $"Open: {a.Name}"), isGame: false,
+                () => LaunchQuick(a, EdgeColors.For(a, App.Settings.QuickApps.IndexOf(a))),
+                () => { App.Settings.QuickApps.Remove(a); App.SaveSettings(); EdgeAppsChanged(); }));
     }
 
     private Button SideButton(string name, string path, string tip, bool isGame, Func<Task> onClick, Action? onRemove)
@@ -756,7 +768,7 @@ public partial class MainWindow : Window
         if (onRemove is not null)
         {
             var menu = new ContextMenu();
-            var remove = new MenuItem { Header = "Tanggalin sa side panel" };
+            var remove = new MenuItem { Header = L.P("Tanggalin sa side panel", "Remove from side panel") };
             remove.Click += (_, _) => onRemove();
             menu.Items.Add(remove);
             btn.ContextMenu = menu;
@@ -764,10 +776,13 @@ public partial class MainWindow : Window
         return btn;
     }
 
-    private void AddQuickApp_Click(object sender, RoutedEventArgs e)
+    private void AddQuickApp_Click(object sender, RoutedEventArgs e) => AddQuickAppFromEdge();
+
+    public void AddQuickAppFromEdge()
     {
-        var dlg = new OpenFileDialog { Filter = "Apps (*.exe;*.lnk)|*.exe;*.lnk", Title = "Pumili ng app para sa side panel", DereferenceLinks = true };
-        if (dlg.ShowDialog(this) != true) return;
+        var dlg = new OpenFileDialog { Filter = "Apps (*.exe;*.lnk)|*.exe;*.lnk", Title = L.P("Pumili ng app para sa side panel", "Pick an app for the side panel"), DereferenceLinks = true };
+        var ok = IsVisible ? dlg.ShowDialog(this) : dlg.ShowDialog();
+        if (ok != true) return;
         if (App.Settings.QuickApps.Any(a => string.Equals(a.Path, dlg.FileName, StringComparison.OrdinalIgnoreCase))) return;
         string name;
         try
@@ -782,7 +797,45 @@ public partial class MainWindow : Window
         }
         App.Settings.QuickApps.Add(new QuickApp { Name = name.Trim(), Path = dlg.FileName });
         App.SaveSettings();
+        EdgeAppsChanged();
+    }
+
+    /// <summary>Side panel, edge panel and Turbo Panel share one app list; redraw them together.</summary>
+    public void EdgeAppsChanged()
+    {
         RefreshSide();
+        _edge?.Relayout();
+    }
+
+    /// <summary>Open a quick app with the pop animation and sound, boosting first if it is marked ⚡.</summary>
+    public async Task LaunchQuick(QuickApp a, Color color)
+    {
+        LaunchFx.Play(a.Name, IconHelper.Get(a.Path), color);
+        if (a.Boost && _session is null)
+            await RunBoostAsync(App.Settings.DefaultProfile, null);
+        LaunchQuickApp(a);
+    }
+
+    public async Task PlayFromEdge(GameEntry g, bool playFx = false)
+    {
+        if (playFx && _session is null)
+            LaunchFx.Play(g.Name, IconHelper.Get(g.ExePath), (Color)ColorConverter.ConvertFromString("#FF9F1C"));
+        await PlayAsync(g);
+    }
+
+    private void ShowEdgePanel(bool on)
+    {
+        if (on)
+        {
+            _edge ??= new EdgePanel(this);
+            _edge.Relayout();
+            _edge.Show();
+        }
+        else
+        {
+            _edge?.Collapse();
+            _edge?.Hide();
+        }
     }
 
     private void LaunchQuickApp(QuickApp a)
@@ -797,7 +850,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Hindi mabuksan ang {a.Name}: {ex.Message}", "Game Booster");
+            MessageBox.Show(this, L.P($"Hindi mabuksan ang {a.Name}: {ex.Message}", $"Can't open {a.Name}: {ex.Message}"), "Game Booster");
         }
     }
 
@@ -820,16 +873,16 @@ public partial class MainWindow : Window
             _update = await Updater.CheckAsync();
             if (_update is null)
             {
-                UpdInfo.Text = $"Version {Updater.Current}. Latest ka na.";
+                UpdInfo.Text = L.P($"Version {Updater.Current}. Latest ka na.", $"Version {Updater.Current}. You are up to date.");
                 return;
             }
-            UpdInfo.Text = $"May bagong version: {_update.Tag}. Pindutin ang I-update sa taas.";
-            UpdateText.Text = $"Bagong update {_update.Tag}";
+            UpdInfo.Text = L.P($"May bagong version: {_update.Tag}. Pindutin ang I-update sa taas.", $"New version available: {_update.Tag}. Press Update at the top.");
+            UpdateText.Text = L.P($"Bagong update {_update.Tag}", $"New update {_update.Tag}");
             UpdateBanner.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {
-            if (!silent) UpdInfo.Text = "Hindi maka-check ng update: " + ex.Message;
+            if (!silent) UpdInfo.Text = L.P("Hindi maka-check ng update: ", "Can't check for updates: ") + ex.Message;
         }
         finally
         {
@@ -842,10 +895,10 @@ public partial class MainWindow : Window
         if (_update is null) return;
         if (_session is not null)
         {
-            MessageBox.Show(this, "Tapusin muna ang laro bago mag-update.", "Game Booster");
+            MessageBox.Show(this, L.P("Tapusin muna ang laro bago mag-update.", "Finish the game before updating."), "Game Booster");
             return;
         }
-        UpdateText.Text = "Dina-download...";
+        UpdateText.Text = L.P("Dina-download...", "Downloading...");
         try
         {
             var exe = await Updater.DownloadAsync(_update);
@@ -854,9 +907,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateText.Text = "Hindi natuloy ang update";
+            UpdateText.Text = L.P("Hindi natuloy ang update", "Update failed");
             var go = MessageBox.Show(this,
-                $"Hindi ma-update nang automatic ({ex.Message}).\nBuksan ang download page para i-update nang manual?",
+                L.P($"Hindi ma-update nang automatic ({ex.Message}).\nBuksan ang download page para i-update nang manual?", $"Can't update automatically ({ex.Message}).\nOpen the download page to update manually?"),
                 "Game Booster", MessageBoxButton.YesNo);
             if (go == MessageBoxResult.Yes) OpenUrl(_update.PageUrl);
         }
@@ -897,7 +950,7 @@ public partial class MainWindow : Window
     private void FbSend_Click(object sender, RoutedEventArgs e)
     {
         OpenUrl(Feedback.IssueUrl(FbKind, _stars, FbText.Text));
-        FbStatus.Text = "Binuksan sa browser. Pindutin ang Submit new issue doon (kailangan naka-login sa GitHub).";
+        FbStatus.Text = L.P("Binuksan sa browser. Pindutin ang Submit new issue doon (kailangan naka-login sa GitHub).", "Opened in your browser. Press Submit new issue there (you need to be signed in to GitHub).");
     }
 
     private void FbCopy_Click(object sender, RoutedEventArgs e)
@@ -905,11 +958,11 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetText(Feedback.Body(FbKind, _stars, FbText.Text));
-            FbStatus.Text = "Nakopya. Pwede mong i-paste kahit saan.";
+            FbStatus.Text = L.P("Nakopya. Pwede mong i-paste kahit saan.", "Copied. You can paste it anywhere.");
         }
         catch
         {
-            FbStatus.Text = "Hindi makopya ngayon, subukan ulit.";
+            FbStatus.Text = L.P("Hindi makopya ngayon, subukan ulit.", "Can't copy right now, try again.");
         }
     }
 
@@ -950,7 +1003,7 @@ public partial class MainWindow : Window
 
     private async Task LoadStoreAsync()
     {
-        StoreStatus.Text = "Kinukuha ang listahan...";
+        StoreStatus.Text = L.P("Kinukuha ang listahan...", "Loading the list...");
         try
         {
             var apps = await AppStore.LoadAsync();
@@ -960,29 +1013,29 @@ public partial class MainWindow : Window
             {
                 if (a.Status == "soon")
                 {
-                    a.ButtonText = "Malapit na";
+                    a.ButtonText = L.P("Malapit na", "Coming soon");
                     a.CanClick = false;
                 }
                 else if (a.Status == "none")
                 {
-                    a.ButtonText = "Wala pang download";
+                    a.ButtonText = L.P("Wala pang download", "No download yet");
                     a.CanClick = false;
                 }
                 else if (a.IsSelf)
                 {
                     _update ??= latest;
-                    a.ButtonText = latest is null ? "Naka-install ✓" : $"I-update ({latest.Tag})";
+                    a.ButtonText = latest is null ? L.P("Naka-install ✓", "Installed ✓") : L.P($"I-update ({latest.Tag})", $"Update ({latest.Tag})");
                     a.CanClick = latest is not null;
-                    a.Note = $"Naka-install: v{Updater.Current}";
+                    a.Note = L.P($"Naka-install: v{Updater.Current}", $"Installed: v{Updater.Current}");
                 }
             }
             StoreList.ItemsSource = apps;
-            StoreStatus.Text = $"Mada-download sa {AppStore.DownloadDir}";
+            StoreStatus.Text = L.P($"Mada-download sa {AppStore.DownloadDir}", $"Downloads go to {AppStore.DownloadDir}");
             _storeLoaded = true;
         }
         catch (Exception ex)
         {
-            StoreStatus.Text = "Hindi makuha ang listahan (may internet ba?): " + ex.Message;
+            StoreStatus.Text = L.P("Hindi makuha ang listahan (may internet ba?): ", "Can't load the list (are you online?): ") + ex.Message;
         }
     }
 
@@ -1005,27 +1058,27 @@ public partial class MainWindow : Window
         }
 
         app.CanClick = false;
-        app.ButtonText = "Hinahanap...";
+        app.ButtonText = L.P("Hinahanap...", "Looking...");
         try
         {
             var target = await AppStore.ResolveAsync(app);
             if (target is null)
             {
-                app.ButtonText = "Wala pang download";
-                app.Note = "Wala pang release ang app na ito. Subukan ulit sa susunod.";
+                app.ButtonText = L.P("Wala pang download", "No download yet");
+                app.Note = L.P("Wala pang release ang app na ito. Subukan ulit sa susunod.", "This app has no release yet. Try again later.");
                 return;
             }
             var progress = new Progress<double>(p => app.ButtonText = $"{p * 100:0}%");
             app.LocalPath = await AppStore.DownloadAsync(target.Value.url, target.Value.fileName, progress);
-            app.ButtonText = "Buksan";
+            app.ButtonText = L.P("Buksan", "Open");
             var isApk = app.LocalPath.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
-            app.Note = $"{target.Value.tag} na-download sa: {app.LocalPath}"
-                       + (isApk ? "\nPara sa phone ito: ilipat ang .apk sa phone (USB, Bluetooth o Messenger) at i-install doon." : "");
+            app.Note = L.P($"{target.Value.tag} na-download sa: {app.LocalPath}", $"{target.Value.tag} downloaded to: {app.LocalPath}")
+                       + (isApk ? L.P("\nPara sa phone ito: ilipat ang .apk sa phone (USB, Bluetooth o Messenger) at i-install doon.", "\nThis is for your phone: move the .apk to the phone (USB, Bluetooth or Messenger) and install it there.") : "");
         }
         catch (Exception ex)
         {
-            app.ButtonText = "Subukan ulit";
-            app.Note = "Hindi na-download: " + ex.Message;
+            app.ButtonText = L.P("Subukan ulit", "Try again");
+            app.Note = L.P("Hindi na-download: ", "Download failed: ") + ex.Message;
         }
         finally
         {
@@ -1039,24 +1092,133 @@ public partial class MainWindow : Window
     {
         _tray = new TrayIcon();
         _tray.OpenRequested += ShowFromTray;
-        _tray.TurboRequested += () => { _turbo ??= new TurboPanel(this); _turbo.ShowPanel(); };
-        _tray.BoostRequested += async p =>
+        _tray.BuildMenu += BuildTrayMenu;
+    }
+
+    /// <summary>Built fresh each time it opens, so it is always in the current language and state.</summary>
+    private void BuildTrayMenu(Forms.ContextMenuStrip menu)
+    {
+        Forms.ToolStripMenuItem Item(string text, Action click, bool? check = null)
         {
-            var r = await RunBoostAsync(p, null);
-            if (r is not null && !IsVisible)
-                _tray?.ShowTip($"Boost: {p}", $"+{r.FreedBytes / 1048576:N0} MB na-free, {r.Frozen} na-freeze");
-        };
-        _tray.RestoreRequested += async () =>
+            var it = new Forms.ToolStripMenuItem(text);
+            if (check is not null) it.Checked = check.Value;
+            it.Click += (_, _) => Dispatcher.BeginInvoke(click);
+            return it;
+        }
+
+        menu.Items.Add(Item(L.P("Buksan ang Game Booster", "Open Game Booster"), ShowFromTray));
+        menu.Items.Add(Item("Turbo Panel (Ctrl+Shift+G)", () => { _turbo ??= new TurboPanel(this); _turbo.ShowPanel(); }));
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(Item("Boost: Medium", () => TrayBoost(BoostProfile.Medium)));
+        menu.Items.Add(Item("Boost: High", () => TrayBoost(BoostProfile.High)));
+        menu.Items.Add(Item(L.P("Restore lahat", "Restore all"), async () =>
         {
-            await RestoreAllAsync("Na-restore");
-            if (!IsVisible) _tray?.ShowTip("Game Booster", "Na-restore ang lahat ng apps.");
-        };
-        _tray.ExitRequested += () =>
+            await RestoreAllAsync(L.P("Na-restore", "Restored"));
+            if (!IsVisible) _tray?.ShowTip("Game Booster", L.P("Na-restore ang lahat ng apps.", "All apps restored."));
+        }));
+        menu.Items.Add(new Forms.ToolStripSeparator());
+
+        var set = new Forms.ToolStripMenuItem(L.P("Settings", "Settings"));
+        var lang = new Forms.ToolStripMenuItem("Wika / Language");
+        lang.DropDownItems.Add(Item("Filipino", () => SetLanguage(false), !L.En));
+        lang.DropDownItems.Add(Item("English", () => SetLanguage(true), L.En));
+        set.DropDownItems.Add(lang);
+
+        var edge = new Forms.ToolStripMenuItem(L.P("Edge panel", "Edge panel"));
+        edge.DropDownItems.Add(Item(L.T("Ipakita ang edge panel"), () => EdgeToggle.IsChecked = !App.Settings.EdgePanel, App.Settings.EdgePanel));
+        edge.DropDownItems.Add(new Forms.ToolStripSeparator());
+        edge.DropDownItems.Add(Item(L.T("Kanan"), () => DockRight.IsChecked = true, App.Settings.EdgeDock == "Right"));
+        edge.DropDownItems.Add(Item(L.T("Kaliwa"), () => DockLeft.IsChecked = true, App.Settings.EdgeDock == "Left"));
+        edge.DropDownItems.Add(Item(L.T("Ibaba (pahiga)"), () => DockBottom.IsChecked = true, App.Settings.EdgeDock == "Bottom"));
+        set.DropDownItems.Add(edge);
+
+        set.DropDownItems.Add(Item(L.T("Tunog kapag nagbubukas ng app"), () => SoundToggle.IsChecked = !App.Settings.Sounds, App.Settings.Sounds));
+        set.DropDownItems.Add(Item(L.T("Animation kapag nagbubukas ng app"), () => LaunchAnimToggle.IsChecked = !App.Settings.LaunchAnimation, App.Settings.LaunchAnimation));
+        set.DropDownItems.Add(Item("Dark mode", () => (App.Settings.DarkMode ? ThemeLight : ThemeDark).IsChecked = true, App.Settings.DarkMode));
+        set.DropDownItems.Add(Item(L.T("Kusang bumukas pag-start ng Windows (sa tray)"), () => StartupToggle.IsChecked = !App.Settings.StartWithWindows, App.Settings.StartWithWindows));
+        set.DropDownItems.Add(Item(L.T("I-hide sa tray kapag na-minimize"), () => TrayMinToggle.IsChecked = !App.Settings.MinimizeToTray, App.Settings.MinimizeToTray));
+        set.DropDownItems.Add(Item(L.P("Ang X ay papunta sa tray", "X sends to the tray"), () => TrayCloseToggle.IsChecked = !App.Settings.CloseToTray, App.Settings.CloseToTray));
+        set.DropDownItems.Add(new Forms.ToolStripSeparator());
+        set.DropDownItems.Add(Item(L.P("Lahat ng settings...", "All settings..."), () => { ShowFromTray(); Tabs.SelectedIndex = 3; }));
+        menu.Items.Add(set);
+
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(Item("Exit", () =>
         {
             _exiting = true;
             ShowFromTray();
             Close();
-        };
+        }));
+    }
+
+    private async void TrayBoost(BoostProfile p)
+    {
+        var r = await RunBoostAsync(p, null);
+        if (r is not null && !IsVisible)
+            _tray?.ShowTip($"Boost: {p}", L.P($"+{r.FreedBytes / 1048576:N0} MB na-free, {r.Frozen} na-freeze", $"+{r.FreedBytes / 1048576:N0} MB freed, {r.Frozen} frozen"));
+    }
+
+    // ---------- language, sounds, edge panel ----------
+
+    private void Fx_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        App.Settings.Sounds = SoundToggle.IsChecked == true;
+        App.Settings.LaunchAnimation = LaunchAnimToggle.IsChecked == true;
+        var start = StartupToggle.IsChecked == true;
+        if (start != App.Settings.StartWithWindows)
+        {
+            App.Settings.StartWithWindows = start;
+            Services.Startup.Set(start);
+        }
+        App.SaveSettings();
+        if (sender == SoundToggle && App.Settings.Sounds) Sounds.Launch();
+    }
+
+    private void Lang_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        SetLanguage(LangEn.IsChecked == true);
+    }
+
+    private void SetLanguage(bool en)
+    {
+        if (L.En == en) return;
+        L.En = en;
+        App.Settings.Language = en ? "en" : "fil";
+        App.SaveSettings();
+        (en ? LangEn : LangFil).IsChecked = true;
+        ApplyLanguage();
+    }
+
+    private void ApplyLanguage()
+    {
+        UiText.Translate(this);
+        ProtectedInfo.Text =
+            L.P($"{ProtectedProcesses.All.Count} system, security, driver, anti-cheat at game launcher processes ang hindi kailanman gagalawin. Kasama rin ang lahat ng Windows services at mga app sa loob ng Windows folder.",
+            $"{ProtectedProcesses.All.Count} system, security, driver, anti-cheat and game launcher processes are never touched, plus all Windows services and apps inside the Windows folder.");
+        DataInfo.Text = L.P($"Settings at restore file: {App.DataDir}", $"Settings and restore file: {App.DataDir}");
+        UpdInfo.Text = L.P($"Version {Updater.Current}. Kinukuha ang update mula sa {Updater.RepoUrl}/releases", $"Version {Updater.Current}. Updates come from {Updater.RepoUrl}/releases");
+        ApplyProfileLook();
+        RefreshWhitelist();
+        RefreshGames();
+        ApplyWallpaper();
+        BuildStars();
+        EdgeAppsChanged();
+        if (_storeLoaded) { _storeLoaded = false; if (Tabs.SelectedIndex == 3) _ = LoadStoreAsync(); }
+        if (_turbo is not null) UiText.Translate(_turbo);
+        Dispatcher.BeginInvoke(() => UiText.Translate(this), System.Windows.Threading.DispatcherPriority.Loaded);
+        OnTick();
+    }
+
+    private void Edge_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        App.Settings.EdgePanel = EdgeToggle.IsChecked == true;
+        App.Settings.EdgeDock = DockLeft.IsChecked == true ? "Left" : DockBottom.IsChecked == true ? "Bottom" : "Right";
+        App.SaveSettings();
+        ShowEdgePanel(App.Settings.EdgePanel);
+        _edge?.Relayout();
     }
 
     private void HideToTray()
@@ -1064,7 +1226,7 @@ public partial class MainWindow : Window
         Hide();
         if (!App.Settings.TrayHintShown)
         {
-            _tray?.ShowTip("Nasa tray ang Game Booster", "Tuloy pa rin ito. I-click ang icon para buksan, o Ctrl+Shift+G para sa Turbo Panel.");
+            _tray?.ShowTip(L.P("Nasa tray ang Game Booster", "Game Booster is in the tray"), L.P("Tuloy pa rin ito. I-click ang icon para buksan, o Ctrl+Shift+G para sa Turbo Panel.", "It keeps running. Click the icon to open it, or Ctrl+Shift+G for the Turbo Panel."));
             App.Settings.TrayHintShown = true;
             App.SaveSettings();
         }

@@ -93,6 +93,18 @@ public sealed class AppSettings
     /// <summary>The X button hides to the tray; Exit is in the tray menu.</summary>
     public bool CloseToTray { get; set; } = true;
     public bool TrayHintShown { get; set; }
+
+    /// <summary>"fil" or "en".</summary>
+    public string Language { get; set; } = "fil";
+    public bool StartWithWindows { get; set; }
+
+    public bool EdgePanel { get; set; } = true;
+    /// <summary>"Right", "Left" or "Bottom" (landscape row).</summary>
+    public string EdgeDock { get; set; } = "Right";
+    /// <summary>Where the handle sits along the edge, 0 to 1.</summary>
+    public double EdgePos { get; set; } = 0.35;
+    public bool Sounds { get; set; } = true;
+    public bool LaunchAnimation { get; set; } = true;
     public int LastRating { get; set; }
 }
 
@@ -100,6 +112,10 @@ public sealed class QuickApp
 {
     public string Name { get; set; } = "";
     public string Path { get; set; } = "";
+    /// <summary>Circle color on the edge panel, like "#2196F3". Empty picks one by position.</summary>
+    public string? Color { get; set; }
+    /// <summary>Boost (default profile) before opening, like a game.</summary>
+    public bool Boost { get; set; }
 }
 
 /// <summary>Processes the booster froze, saved to disk so a crash can still restore them.</summary>

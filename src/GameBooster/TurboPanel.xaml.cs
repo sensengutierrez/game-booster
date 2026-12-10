@@ -62,7 +62,7 @@ public partial class TurboPanel : Window
         GpuArc.Data = Gauges.Arc(_stats.GpuPercent, 48, 48, 44);
         BattText.Text = _stats.BatteryPercent is int b ? $"{(_stats.Charging ? "⚡" : "🔋")} {b}%" : "";
         NetText.Text = _stats.NetKBps >= 1024 ? $"🌐 {_stats.NetKBps / 1024:0.0} MB/s" : $"🌐 {_stats.NetKBps:0.0} KB/s";
-        RamText.Text = $"RAM {mem.UsedPercent:0}%  ·  {mem.AvailableBytes / 1073741824.0:0.0} GB libre";
+        RamText.Text = $"RAM {mem.UsedPercent:0}%  ·  {mem.AvailableBytes / 1073741824.0:0.0} GB " + L.P("libre", "free");
     }
 
     private void MarkMode()
@@ -71,7 +71,7 @@ public partial class TurboPanel : Window
         foreach (var b in new[] { ModeMedium, ModeHigh, ModeOff })
             b.Foreground = Brushes.White;
         if (!boosted) ModeOff.Foreground = Active;
-        StatusText.Text = boosted ? "Naka-boost" : "Normal mode";
+        StatusText.Text = boosted ? L.P("Naka-boost", "Boosted") : "Normal mode";
     }
 
     private async void Mode_Click(object sender, RoutedEventArgs e)
@@ -82,18 +82,18 @@ public partial class TurboPanel : Window
         {
             if ((string)b.Tag == "Off")
             {
-                StatusText.Text = "Nire-restore...";
+                StatusText.Text = L.P("Nire-restore...", "Restoring...");
                 var n = await Task.Run(App.Engine.Restore);
-                StatusText.Text = $"Normal mode. Na-unfreeze ang {n} app.";
+                StatusText.Text = L.P($"Normal mode. Na-unfreeze ang {n} app.", $"Normal mode. Unfroze {n} apps.");
                 MarkMode();
                 return;
             }
             var profile = (string)b.Tag == "Medium" ? BoostProfile.Medium : BoostProfile.High;
-            StatusText.Text = $"Nagbo-boost ({profile})...";
+            StatusText.Text = L.P($"Nagbo-boost ({profile})...", $"Boosting ({profile})...");
             var r = await Task.Run(() => App.Engine.Boost(profile, App.Settings, null));
             foreach (var m in new[] { ModeMedium, ModeHigh, ModeOff }) m.Foreground = Brushes.White;
             b.Foreground = Active;
-            StatusText.Text = $"{profile}: +{r.FreedBytes / 1048576:N0} MB, {r.Frozen} na-freeze";
+            StatusText.Text = L.P($"{profile}: +{r.FreedBytes / 1048576:N0} MB, {r.Frozen} na-freeze", $"{profile}: +{r.FreedBytes / 1048576:N0} MB, {r.Frozen} frozen");
         }
         catch (Exception ex)
         {
@@ -109,9 +109,9 @@ public partial class TurboPanel : Window
     {
         if (_busy) return;
         _busy = true;
-        StatusText.Text = "Nililinis ang RAM...";
+        StatusText.Text = L.P("Nililinis ang RAM...", "Cleaning RAM...");
         var r = await Task.Run(() => App.Engine.Boost(BoostProfile.Medium, App.Settings, null));
-        StatusText.Text = $"+{r.FreedBytes / 1048576:N0} MB na-free";
+        StatusText.Text = L.P($"+{r.FreedBytes / 1048576:N0} MB na-free", $"+{r.FreedBytes / 1048576:N0} MB freed");
         _busy = false;
     }
 
@@ -124,17 +124,17 @@ public partial class TurboPanel : Window
             .Where(p => ProcessClassifier.IsFreezable(cls.Classify(p)) && !frozen.Contains(p.Pid))
             .OrderByDescending(p => p.WorkingSetBytes)
             .FirstOrDefault();
-        if (top is null) { StatusText.Text = "Walang app na pwedeng i-freeze."; return; }
+        if (top is null) { StatusText.Text = L.P("Walang app na pwedeng i-freeze.", "No app can be frozen."); return; }
         StatusText.Text = App.Engine.FreezeOne(top, cls)
-            ? $"Na-freeze: {top.Name} ({top.WorkingSetBytes / 1048576:N0} MB)"
-            : $"Hindi ma-freeze ang {top.Name}";
+            ? L.P($"Na-freeze: {top.Name} ({top.WorkingSetBytes / 1048576:N0} MB)", $"Frozen: {top.Name} ({top.WorkingSetBytes / 1048576:N0} MB)")
+            : L.P($"Hindi ma-freeze ang {top.Name}", $"Can't freeze {top.Name}");
         MarkMode();
     }
 
     private async void Restore_Click(object sender, RoutedEventArgs e)
     {
         var n = await Task.Run(App.Engine.Restore);
-        StatusText.Text = $"Na-restore ang {n} app.";
+        StatusText.Text = L.P($"Na-restore ang {n} app.", $"Restored {n} apps.");
         MarkMode();
     }
 
@@ -149,10 +149,10 @@ public partial class TurboPanel : Window
     private void BuildQuickApps()
     {
         QuickApps.Children.Clear();
-        var items = App.Settings.Games.Select(g => (g.Name, Path: g.ExePath))
-            .Concat(App.Settings.QuickApps.Select(a => (a.Name, a.Path)))
+        var items = App.Settings.Games.Select(g => (g.Name, Path: g.ExePath, Color: (Color)ColorConverter.ConvertFromString("#FF9F1C")))
+            .Concat(App.Settings.QuickApps.Select((a, i) => (a.Name, a.Path, Color: EdgeColors.For(a, i))))
             .Take(8);
-        foreach (var (name, path) in items)
+        foreach (var (name, path, color) in items)
         {
             var icon = IconHelper.Get(path);
             var btn = new Button { Style = (Style)FindResource("TileBtn"), Width = 64, ToolTip = name };
@@ -164,16 +164,18 @@ public partial class TurboPanel : Window
             {
                 try
                 {
+                    Hide();
+                    LaunchFx.Play(name, icon, color);
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(p)
                     {
                         UseShellExecute = true,
                         WorkingDirectory = System.IO.Path.GetDirectoryName(p) ?? "",
                     })?.Dispose();
-                    StatusText.Text = $"Binubuksan: {name}";
+                    StatusText.Text = L.P($"Binubuksan: {name}", $"Opening: {name}");
                 }
                 catch (Exception ex)
                 {
-                    StatusText.Text = $"Hindi mabuksan: {ex.Message}";
+                    StatusText.Text = L.P($"Hindi mabuksan: {ex.Message}", $"Can't open: {ex.Message}");
                 }
             };
             QuickApps.Children.Add(btn);

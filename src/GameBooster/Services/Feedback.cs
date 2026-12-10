@@ -25,17 +25,17 @@ public static class Feedback
     public static string Body(FeedbackKind kind, int stars, string text)
     {
         var mem = SystemMonitor.GetMemory();
-        var starText = stars > 0 ? new string('★', stars) + new string('☆', 5 - stars) + $" ({stars}/5)" : "walang rating";
+        var starText = stars > 0 ? new string('★', stars) + new string('☆', 5 - stars) + $" ({stars}/5)" : L.P("walang rating", "no rating");
         return
-            $"**Uri:** {Title(kind)}\n" +
+            L.P("**Uri:** ", "**Type:** ") + $"{Title(kind)}\n" +
             $"**Rating:** {starText}\n\n" +
-            $"{(string.IsNullOrWhiteSpace(text) ? "(walang detalye)" : text.Trim())}\n\n" +
+            $"{(string.IsNullOrWhiteSpace(text) ? L.P("(walang detalye)", "(no details)") : text.Trim())}\n\n" +
             "---\n" +
             $"- Game Booster v{Updater.Current}\n" +
             $"- {RuntimeInformation.OSDescription}\n" +
             $"- CPU: {CpuName()} ({Environment.ProcessorCount} threads)\n" +
-            $"- RAM: {mem.TotalBytes / 1073741824.0:0.0} GB, {mem.UsedPercent:0}% gamit\n" +
-            $"- Admin: {(Admin.IsAdmin() ? "oo" : "hindi")}";
+            $"- RAM: {mem.TotalBytes / 1073741824.0:0.0} GB, {mem.UsedPercent:0}% " + L.P("gamit", "used") + "\n" +
+            $"- Admin: {(Admin.IsAdmin() ? L.P("oo", "yes") : L.P("hindi", "no"))}";
     }
 
     public static string Title(FeedbackKind kind) => kind switch

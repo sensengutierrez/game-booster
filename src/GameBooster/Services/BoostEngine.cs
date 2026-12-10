@@ -76,7 +76,7 @@ public sealed class BoostEngine
         if (plan.PurgeStandbyList)
         {
             purged = isAdmin && MemoryCleaner.PurgeStandbyList();
-            if (!isAdmin) notes.Add("Hindi nalinis ang standby RAM: kailangan ng admin.");
+            if (!isAdmin) notes.Add(L.P("Hindi nalinis ang standby RAM: kailangan ng admin.", "Standby RAM not cleared: needs admin."));
         }
 
         // 4. Power plan.
@@ -96,7 +96,7 @@ public sealed class BoostEngine
         int paused = 0;
         if (plan.PauseBackgroundServices)
         {
-            if (!isAdmin) notes.Add("Hindi na-pause ang Windows Update at Search: kailangan ng admin.");
+            if (!isAdmin) notes.Add(L.P("Hindi na-pause ang Windows Update at Search: kailangan ng admin.", "Windows Update and Search not paused: needs admin."));
             else
             {
                 foreach (var svc in BoostPlan.ServicesToPause)

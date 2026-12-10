@@ -15,10 +15,10 @@ public static class HealthAnalyzer
 
     public static string Rating(int score) => score switch
     {
-        >= 80 => "Maayos",
-        >= 55 => "Medyo mabigat",
-        >= 30 => "Mabigat",
-        _ => "Sobrang bigat",
+        >= 80 => L.P("Maayos", "Good"),
+        >= 55 => L.P("Medyo mabigat", "A bit heavy"),
+        >= 30 => L.P("Mabigat", "Heavy"),
+        _ => L.P("Sobrang bigat", "Very heavy"),
     };
 
     public static HealthReport Analyze(
@@ -32,11 +32,11 @@ public static class HealthAnalyzer
         var advice = new List<string>();
 
         if (totalRamBytes > 0 && totalRamBytes <= 4L * 1024 * 1024 * 1024)
-            advice.Add("4 GB pababa ang RAM mo: gamitin ang High profile bago maglaro.");
+            advice.Add(L.P("4 GB pababa ang RAM mo: gamitin ang High profile bago maglaro.", "You have 4 GB of RAM or less: use the High profile before playing."));
         if (ramUsedPercent >= 80)
-            advice.Add($"Mataas ang RAM usage ({ramUsedPercent:0}%). Mag-boost bago maglaro.");
+            advice.Add(L.P($"Mataas ang RAM usage ({ramUsedPercent:0}%). Mag-boost bago maglaro.", $"RAM usage is high ({ramUsedPercent:0}%). Boost before playing."));
         if (cpuPercent >= 70)
-            advice.Add($"Abala ang CPU ({cpuPercent:0}%). Tingnan ang top apps sa ibaba.");
+            advice.Add(L.P($"Abala ang CPU ({cpuPercent:0}%). Tingnan ang top apps sa ibaba.", $"The CPU is busy ({cpuPercent:0}%). Check the top apps below."));
 
         var heavy = procs
             .Where(p => ProcessClassifier.IsFreezable(classifier.Classify(p)))
@@ -44,10 +44,10 @@ public static class HealthAnalyzer
             .Take(3)
             .Where(p => p.WorkingSetBytes >= 300L * 1024 * 1024);
         foreach (var p in heavy)
-            advice.Add($"{p.Name} ay kumakain ng {p.WorkingSetBytes / (1024 * 1024):N0} MB. I-freeze bago maglaro?");
+            advice.Add(L.P($"{p.Name} ay kumakain ng {p.WorkingSetBytes / (1024 * 1024):N0} MB. I-freeze bago maglaro?", $"{p.Name} is using {p.WorkingSetBytes / (1024 * 1024):N0} MB. Freeze it before playing?"));
 
         if (advice.Count == 0)
-            advice.Add("Maayos ang system. Pwede nang maglaro.");
+            advice.Add(L.P("Maayos ang system. Pwede nang maglaro.", "The system looks good. Ready to play."));
 
         return new HealthReport(score, Rating(score), advice);
     }

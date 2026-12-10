@@ -57,9 +57,9 @@ public sealed record BoostPlan(
     public static string Describe(BoostProfile profile) => profile switch
     {
         BoostProfile.Medium =>
-            "Linisin ang RAM ng background apps at standby memory. Above Normal priority ang laro. Walang i-freeze.",
+            L.P("Linisin ang RAM ng background apps at standby memory. Above Normal priority ang laro. Walang i-freeze.", "Cleans background apps' RAM and standby memory. The game gets Above Normal priority. Nothing is frozen."),
         BoostProfile.High =>
-            "Medium + i-freeze ang lahat ng hindi naka-whitelist na apps, High Performance power plan, pause ng Windows Update at Search indexing. High priority ang laro.",
+            L.P("Medium + i-freeze ang lahat ng hindi naka-whitelist na apps, High Performance power plan, pause ng Windows Update at Search indexing. High priority ang laro.", "Medium + freezes all apps not on the whitelist, High Performance power plan, pauses Windows Update and Search indexing. The game gets High priority."),
         _ => "",
     };
 }

@@ -71,7 +71,7 @@ public static class Updater
 
         using var archive = ZipFile.OpenRead(zip);
         var entry = archive.Entries.FirstOrDefault(e => e.Name.Equals("GameBooster.exe", StringComparison.OrdinalIgnoreCase))
-                    ?? throw new InvalidDataException("Walang GameBooster.exe sa update.");
+                    ?? throw new InvalidDataException(Core.L.P("Walang GameBooster.exe sa update.", "No GameBooster.exe in the update."));
         var exe = Path.Combine(dir, "GameBooster.exe");
         entry.ExtractToFile(exe, overwrite: true);
         return exe;
@@ -80,7 +80,7 @@ public static class Updater
     /// <summary>Puts the new exe in place of the running one. Returns the path to start.</summary>
     public static string Install(string newExe)
     {
-        var current = Environment.ProcessPath ?? throw new InvalidOperationException("Hindi makita ang app path.");
+        var current = Environment.ProcessPath ?? throw new InvalidOperationException(Core.L.P("Hindi makita ang app path.", "Can't find the app path."));
         var old = current + ".old";
         if (File.Exists(old)) File.Delete(old);
         File.Move(current, old);

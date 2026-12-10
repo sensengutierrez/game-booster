@@ -21,6 +21,12 @@ Para sa lumang PC/laptop: nililinis ang RAM, nifi-freeze ang mabibigat na apps h
 ## Tray
 Kapag pinindot ang minimize o X, mapupunta ang app sa tray, malapit sa orasan, at tuloy pa rin ito. I-click ang icon para buksan. I-right-click para sa Turbo Panel, Boost, Restore at Exit. Pwedeng i-off sa Settings.
 
+## Edge panel
+Manipis na handle sa gilid ng screen. I-hover o i-click para lumabas ang mga app. **+** para magdagdag, **✏** para i-edit (pangalan, kulay, ayos, ⚡ boost bago buksan, tanggalin). I-drag ang handle para ilipat. Sa Settings o sa tray menu, piliin kung Kanan, Kaliwa o Ibaba (landscape). May animation at tunog pagbukas ng app; puwedeng i-off.
+
+## Wika
+Filipino o English: Settings > Wika / Language, o sa tray menu > Settings.
+
 ## Turbo Panel
 Pindutin ang **Ctrl+Shift+G** (o ang **Turbo Panel** button) para lumabas ang overlay sa kanan: CPU at GPU gauge, oras, battery, internet speed, Medium/High/Normal, shortcut ng apps, Linis RAM, Freeze top at Restore. Gumagana ito sa ibabaw ng laro kapag naka-Windowed o Borderless, hindi sa Exclusive Fullscreen.
 

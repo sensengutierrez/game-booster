@@ -9,10 +9,8 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.NotifyIcon _icon;
 
     public event Action? OpenRequested;
-    public event Action? TurboRequested;
-    public event Action<Core.BoostProfile>? BoostRequested;
-    public event Action? RestoreRequested;
-    public event Action? ExitRequested;
+    /// <summary>Fill the menu just before it opens (current language and settings).</summary>
+    public event Action<Forms.ContextMenuStrip>? BuildMenu;
 
     public TrayIcon()
     {
@@ -23,14 +21,13 @@ public sealed class TrayIcon : IDisposable
             Visible = true,
         };
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Buksan ang Game Booster", null, (_, _) => OpenRequested?.Invoke());
-        menu.Items.Add("Turbo Panel (Ctrl+Shift+G)", null, (_, _) => TurboRequested?.Invoke());
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Boost: Medium", null, (_, _) => BoostRequested?.Invoke(Core.BoostProfile.Medium));
-        menu.Items.Add("Boost: High", null, (_, _) => BoostRequested?.Invoke(Core.BoostProfile.High));
-        menu.Items.Add("Restore lahat", null, (_, _) => RestoreRequested?.Invoke());
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => ExitRequested?.Invoke());
+        menu.Items.Add("Game Booster"); // placeholder so the menu is allowed to open
+        menu.Opening += (_, e) =>
+        {
+            menu.Items.Clear();
+            BuildMenu?.Invoke(menu);
+            e.Cancel = menu.Items.Count == 0;
+        };
         _icon.ContextMenuStrip = menu;
         _icon.MouseClick += (_, e) =>
         {
