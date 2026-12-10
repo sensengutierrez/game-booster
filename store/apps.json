@@ -1,5 +1,25 @@
 [
   {
+    "id": "tanawpc-pc",
+    "name": "TanawPC (PC)",
+    "description": "Tingnan ang screen ng Windows PC mo mula sa Android phone, kahit saan ka man. Ito ang i-install sa PC.",
+    "platform": "Windows",
+    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/tanawpc-pc.png",
+    "release": "sensengutierrez/tanaw-pc",
+    "asset": "TanawPC.exe",
+    "status": "available"
+  },
+  {
+    "id": "tanawpc-android",
+    "name": "TanawPC (Android)",
+    "description": "Tingnan ang screen ng Windows PC mo mula sa Android phone, kahit saan ka man. Ito ang i-install sa phone.",
+    "platform": "Android",
+    "image": "https://raw.githubusercontent.com/sensengutierrez/game-booster/main/store/tanawpc-android.png",
+    "release": "sensengutierrez/tanaw-pc",
+    "asset": "TanawPC.apk",
+    "status": "available"
+  },
+  {
     "id": "tigomenote",
     "name": "TigoMeNote",
     "description": "Daily notes, photos and videos, share thoughts.",
