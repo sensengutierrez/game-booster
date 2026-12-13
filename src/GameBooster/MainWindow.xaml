@@ -314,6 +314,52 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- CLEAN: junk cleaner + disk map -->
+            <TabItem x:Name="CleanTab" Header="Linis">
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="5*"/>
+                        <ColumnDefinition Width="7*"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- Junk cleaner -->
+                    <DockPanel Grid.Column="0" Margin="0,0,14,0">
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Text="Cleaner" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="Hanapin muna ang junk, tingnan ang listahan, tapos piliin kung alin ang buburahin. Hindi ginagalaw ang personal files at ang shader cache ng mga laro." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="JunkScanBtn" Style="{StaticResource Btn}" Content="Hanapin ang junk" Click="JunkScan_Click"/>
+                                <Button x:Name="JunkCleanBtn" Style="{StaticResource Btn}" Content="Linisin ang napili" Click="JunkClean_Click" IsEnabled="False"/>
+                            </StackPanel>
+                            <TextBlock x:Name="JunkStatus" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Muted}"/>
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                            <StackPanel x:Name="JunkList"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                    <!-- Disk map -->
+                    <DockPanel Grid.Column="1">
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Text="Ano ang malaki sa disk?" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="Ipinapakita ang pinakamalaking folder at file, at kung ano ang bawat isa. Ang binubura dito ay napupunta sa Recycle Bin." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox x:Name="DiskDrive" MinWidth="170"/>
+                                <Button x:Name="DiskScanBtn" Style="{StaticResource Btn}" Content="Suriin" Margin="8,0,8,0" Click="DiskScan_Click"/>
+                                <Button x:Name="DiskStopBtn" Style="{StaticResource Btn}" Content="Itigil" Click="DiskStop_Click" Visibility="Collapsed"/>
+                                <RadioButton x:Name="DiskViewFolders" Content="Mga folder" GroupName="DiskView" IsChecked="True" VerticalAlignment="Center" Checked="DiskView_Checked"/>
+                                <RadioButton x:Name="DiskViewFiles" Content="Pinakamalaking file" GroupName="DiskView" VerticalAlignment="Center" Checked="DiskView_Checked"/>
+                            </StackPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <Button x:Name="DiskUpBtn" DockPanel.Dock="Left" Style="{StaticResource Btn}" Content="⬆ Taas" Click="DiskUp_Click" IsEnabled="False"/>
+                                <TextBlock x:Name="DiskPath" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}"/>
+                            </DockPanel>
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                            <StackPanel x:Name="DiskList"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
             <!-- SETTINGS -->
             <TabItem x:Name="SettingsTab" Header="Settings">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

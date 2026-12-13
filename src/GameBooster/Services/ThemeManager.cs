@@ -20,6 +20,7 @@ public static class ThemeManager
             Set("Text", 0xE6EDF3, 0xFF);
             Set("Muted", 0x9AA4AE, 0xFF);
             Set("Cyan", 0x00E5FF, 0xFF);
+            Set("Popup", 0x1B222B, 0xFF);
         }
         else
         {
@@ -32,6 +33,7 @@ public static class ThemeManager
             Set("Text", 0x121820, 0xFF);
             Set("Muted", 0x56606C, 0xFF);
             Set("Cyan", 0x0091AD, 0xFF);
+            Set("Popup", 0xFFFFFF, 0xFF);
         }
     }
 

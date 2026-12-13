@@ -37,6 +37,12 @@ public partial class App : Application
         Updater.CleanupOld();
         Directory.CreateDirectory(DataDir);
         Settings = JsonStore.Load<AppSettings>(SettingsPath);
+        if (!Settings.EnglishDefaultApplied)
+        {
+            Settings.Language = "en";
+            Settings.EnglishDefaultApplied = true;
+            JsonStore.Save(SettingsPath, Settings);
+        }
         L.En = Settings.Language == "en";
         Monitor = new SystemMonitor();
         Engine = new BoostEngine(DataDir, Monitor);

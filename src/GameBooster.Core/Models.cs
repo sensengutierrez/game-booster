@@ -95,7 +95,9 @@ public sealed class AppSettings
     public bool TrayHintShown { get; set; }
 
     /// <summary>"fil" or "en".</summary>
-    public string Language { get; set; } = "fil";
+    public string Language { get; set; } = "en";
+    /// <summary>v0.6.0 made English the default once; after that the user's pick stays.</summary>
+    public bool EnglishDefaultApplied { get; set; }
     public bool StartWithWindows { get; set; }
 
     public bool EdgePanel { get; set; } = true;

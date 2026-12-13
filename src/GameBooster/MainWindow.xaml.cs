@@ -451,6 +451,7 @@ public partial class MainWindow : Window
         if (Tabs.SelectedItem == AnalyzerTab) RefreshAnalyzer();
         if (Tabs.SelectedItem == SettingsTab && !_storeLoaded) _ = LoadStoreAsync();
         if (Tabs.SelectedItem == MoveTab) RefreshMoveTab();
+        if (Tabs.SelectedItem == CleanTab && DiskDrive.Items.Count == 0) FillDiskDrives();
     }
 
     private async void RefreshAnalyzer()
@@ -1429,6 +1430,270 @@ public partial class MainWindow : Window
                 },
             });
             MovedItems.Children.Add(row);
+        }
+    }
+
+    // ---------- Cleaner ----------
+
+    private List<JunkGroup>? _junk;
+    private readonly Dictionary<JunkGroup, CheckBox> _junkChecks = new();
+
+    private async void JunkScan_Click(object sender, RoutedEventArgs e)
+    {
+        JunkScanBtn.IsEnabled = JunkCleanBtn.IsEnabled = false;
+        JunkList.Children.Clear();
+        _junkChecks.Clear();
+        JunkStatus.Text = L.P("Hinahanap ang junk...", "Looking for junk...");
+        try
+        {
+            _junk = await Task.Run(() => JunkCleaner.Scan(CancellationToken.None));
+            var admin = Admin.IsAdmin();
+            foreach (var g in _junk)
+            {
+                var locked = g.NeedsAdmin && !admin;
+                var cb = new CheckBox
+                {
+                    IsChecked = g.Recommended && !locked && g.Bytes > 0,
+                    IsEnabled = !locked && g.Bytes > 0,
+                    Margin = new Thickness(0, 6, 0, 0),
+                    Content = new StackPanel
+                    {
+                        Children =
+                        {
+                            new TextBlock { Text = $"{g.Name}  ·  {AppMover.Gb(g.Bytes)}" + (g.Files.Count > 0 ? $"  ·  {g.Files.Count:N0} files" : ""), FontWeight = FontWeights.SemiBold },
+                            new TextBlock
+                            {
+                                Text = locked ? L.P("Kailangan ng Run as Admin.", "Needs Run as Admin.") : g.Info,
+                                Foreground = (Brush)FindResource("Muted"), FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                            },
+                        },
+                    },
+                };
+                cb.Checked += (_, _) => UpdateJunkTotal();
+                cb.Unchecked += (_, _) => UpdateJunkTotal();
+                if (g.Files.Count > 0)
+                    cb.ToolTip = string.Join("\n", g.Files.Take(15)) + (g.Files.Count > 15 ? $"\n... +{g.Files.Count - 15}" : "");
+                _junkChecks[g] = cb;
+                JunkList.Children.Add(cb);
+            }
+            UpdateJunkTotal();
+        }
+        catch (Exception ex) { JunkStatus.Text = ex.Message; }
+        finally { JunkScanBtn.IsEnabled = true; }
+    }
+
+    private void UpdateJunkTotal()
+    {
+        var sel = _junkChecks.Where(kv => kv.Value.IsChecked == true).Select(kv => kv.Key).ToList();
+        var total = sel.Sum(g => g.Bytes);
+        JunkCleanBtn.IsEnabled = sel.Count > 0;
+        JunkStatus.Text = sel.Count == 0
+            ? L.P("Walang napili.", "Nothing selected.")
+            : L.P($"Mapapalaya: {AppMover.Gb(total)}. I-hover ang bawat isa para makita ang mga file.", $"Can free: {AppMover.Gb(total)}. Hover each one to see the files.");
+    }
+
+    private async void JunkClean_Click(object sender, RoutedEventArgs e)
+    {
+        var sel = _junkChecks.Where(kv => kv.Value.IsChecked == true).Select(kv => kv.Key).ToList();
+        if (sel.Count == 0) return;
+        var names = string.Join("\n• ", sel.Select(g => $"{g.Name} ({AppMover.Gb(g.Bytes)})"));
+        if (MessageBox.Show(this, L.P($"Buburahin ang:\n• {names}\n\nAng mga file na ginagamit pa ay lalaktawan. Ituloy?", $"Delete:\n• {names}\n\nFiles still in use are skipped. Continue?"),
+                "Game Booster", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        JunkScanBtn.IsEnabled = JunkCleanBtn.IsEnabled = false;
+        var progress = new Progress<string>(n => JunkStatus.Text = L.P($"Nililinis: {n}...", $"Cleaning: {n}..."));
+        try
+        {
+            var freed = await Task.Run(() => JunkCleaner.Clean(sel, progress, CancellationToken.None));
+            JunkList.Children.Clear();
+            _junkChecks.Clear();
+            JunkStatus.Text = L.P($"Tapos! Na-free ang {AppMover.Gb(freed)}.", $"Done! Freed {AppMover.Gb(freed)}.");
+            Sounds.Launch();
+        }
+        catch (Exception ex) { JunkStatus.Text = ex.Message; }
+        finally { JunkScanBtn.IsEnabled = true; }
+    }
+
+    // ---------- Disk map ----------
+
+    private DiskNode? _diskRoot, _diskAt;
+    private List<DiskNode> _bigFiles = new();
+    private CancellationTokenSource? _diskCts;
+
+    private void FillDiskDrives()
+    {
+        DiskDrive.Items.Clear();
+        foreach (var d in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (!d.IsReady || d.DriveType != DriveType.Fixed) continue;
+                var used = d.TotalSize - d.AvailableFreeSpace;
+                DiskDrive.Items.Add(new ComboBoxItem
+                {
+                    Content = $"{d.Name}  {AppMover.Gb(used)} / {AppMover.Gb(d.TotalSize)}",
+                    Tag = d.RootDirectory.FullName,
+                });
+            }
+            catch { }
+        }
+        if (DiskDrive.Items.Count > 0) DiskDrive.SelectedIndex = 0;
+    }
+
+    private async void DiskScan_Click(object sender, RoutedEventArgs e)
+    {
+        if ((DiskDrive.SelectedItem as ComboBoxItem)?.Tag is not string root) return;
+        _diskCts = new CancellationTokenSource();
+        DiskScanBtn.IsEnabled = false;
+        DiskStopBtn.Visibility = Visibility.Visible;
+        DiskList.Children.Clear();
+        var progress = new Progress<string>(t => DiskPath.Text = t);
+        try
+        {
+            var (top, big) = await Task.Run(() => DiskScanner.Scan(root, progress, _diskCts.Token));
+            _diskRoot = _diskAt = top;
+            _bigFiles = big;
+            ShowDisk();
+            if (!Admin.IsAdmin())
+                DiskPath.Text += L.P("  ·  (May mga folder na admin lang ang makakabasa)", "  ·  (Some folders need admin to read)");
+        }
+        catch (OperationCanceledException) { DiskPath.Text = L.P("Itinigil.", "Stopped."); }
+        catch (Exception ex) { DiskPath.Text = ex.Message; }
+        finally
+        {
+            DiskScanBtn.IsEnabled = true;
+            DiskStopBtn.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void DiskStop_Click(object sender, RoutedEventArgs e) => _diskCts?.Cancel();
+    private void DiskView_Checked(object sender, RoutedEventArgs e) { if (_ready) ShowDisk(); }
+
+    private void DiskUp_Click(object sender, RoutedEventArgs e)
+    {
+        if (_diskAt?.Parent is null) return;
+        _diskAt = _diskAt.Parent;
+        ShowDisk();
+    }
+
+    private void ShowDisk()
+    {
+        DiskList.Children.Clear();
+        if (_diskAt is null) return;
+        var files = DiskViewFiles.IsChecked == true;
+        DiskUpBtn.IsEnabled = !files && _diskAt.Parent is not null;
+        if (files)
+        {
+            DiskPath.Text = L.P($"Pinakamalaking file sa {_diskRoot!.Path}", $"Biggest files on {_diskRoot!.Path}");
+            var max = _bigFiles.Count > 0 ? _bigFiles[0].Bytes : 1;
+            foreach (var f in _bigFiles) DiskList.Children.Add(DiskRow(f, max, showPath: true));
+            if (_bigFiles.Count == 0) DiskList.Children.Add(new TextBlock { Text = L.P("Walang file na higit 50 MB.", "No files over 50 MB."), Foreground = (Brush)FindResource("Muted") });
+            return;
+        }
+        DiskPath.Text = $"{_diskAt.Path}  ·  {AppMover.Gb(_diskAt.Bytes)}";
+        var top = _diskAt.Children.Count > 0 ? _diskAt.Children[0].Bytes : 1;
+        foreach (var c in _diskAt.Children.Take(60)) DiskList.Children.Add(DiskRow(c, Math.Max(top, 1), showPath: false));
+        var rest = _diskAt.Bytes - _diskAt.Children.Sum(c => c.Bytes);
+        if (rest > 0)
+            DiskList.Children.Add(new TextBlock { Text = L.P($"Iba pang maliliit na file at folder: {AppMover.Gb(rest)}", $"Other small files and folders: {AppMover.Gb(rest)}"), Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(4, 6, 0, 0) });
+    }
+
+    private FrameworkElement DiskRow(DiskNode n, long max, bool showPath)
+    {
+        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var id = FolderIdentity.Identify(n.Path, n.IsFolder, win, user);
+        var badge = id.Safety switch
+        {
+            Safety.Safe => ("Good", L.P("Ligtas burahin", "Safe to delete")),
+            Safety.System => ("Bad", L.P("System, huwag burahin", "System, don't delete")),
+            Safety.Careful => ("Warn", L.P("Tingnan muna", "Check first")),
+            _ => ("Muted", ""),
+        };
+
+        var row = new Border
+        {
+            Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 4),
+            Cursor = n.IsFolder && !showPath ? System.Windows.Input.Cursors.Hand : null,
+        };
+        var dock = new DockPanel();
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(actions, Dock.Right);
+        Button Act(string text, string tip, Action click)
+        {
+            var b = new Button { Style = (Style)FindResource("Btn"), Content = text, ToolTip = tip, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(4, 0, 0, 0) };
+            b.Click += (_, ev) => { ev.Handled = true; click(); };
+            return b;
+        }
+        actions.Children.Add(Act("📂", L.P("Ipakita sa File Explorer", "Show in File Explorer"), () =>
+        {
+            try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{n.Path}\"") { UseShellExecute = true })?.Dispose(); } catch { }
+        }));
+        if (n.IsFolder && n.Path.StartsWith("C:", StringComparison.OrdinalIgnoreCase)
+            && MoveRules.WhyNot(n.Path, win, user) is null && id.Safety != Safety.Safe)
+            actions.Children.Add(Act(L.P("Ilipat", "Move"), L.P("Ilipat sa ibang drive nang hindi nasisira", "Move to another drive without breaking it"), () =>
+            {
+                Tabs.SelectedItem = MoveTab;
+                _ = SelectMoveFolder(n.Path);
+            }));
+        if (FolderIdentity.CanDelete(n.Path, id, win, user))
+            actions.Children.Add(Act("🗑", L.P("Ilipat sa Recycle Bin", "Send to Recycle Bin"), () => DeleteDiskNode(n, id)));
+        dock.Children.Add(actions);
+
+        var info = new StackPanel();
+        var title = new DockPanel();
+        var size = new TextBlock { Text = AppMover.Gb(n.Bytes), FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 0) };
+        DockPanel.SetDock(size, Dock.Right);
+        title.Children.Add(size);
+        title.Children.Add(new TextBlock
+        {
+            Text = (n.IsFolder ? "📁 " : "📄 ") + (showPath ? n.Path : n.Name) + (n.Denied ? L.P("  (bawal basahin)", "  (no access)") : ""),
+            TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.SemiBold,
+        });
+        info.Children.Add(title);
+        var line2 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
+        line2.Children.Add(new TextBlock { Text = id.Label, Foreground = (Brush)FindResource("Muted"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (badge.Item2.Length > 0)
+            line2.Children.Add(new TextBlock { Text = "  ·  " + badge.Item2, Foreground = (Brush)FindResource(badge.Item1), FontSize = 12 });
+        info.Children.Add(line2);
+        info.Children.Add(new Border
+        {
+            Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            Background = (Brush)FindResource(id.Safety == Safety.System ? "Bad" : "Cyan"), Opacity = 0.7,
+            Width = Math.Max(3, 360.0 * n.Bytes / Math.Max(1, max)),
+        });
+        dock.Children.Add(info);
+        row.Child = dock;
+
+        if (n.IsFolder && !showPath)
+            row.MouseLeftButtonUp += (_, _) => { _diskAt = n; ShowDisk(); };
+        return row;
+    }
+
+    private void DeleteDiskNode(DiskNode n, Identity id)
+    {
+        var running = AppMover.RunningInside(n.IsFolder ? n.Path : System.IO.Path.GetDirectoryName(n.Path) ?? n.Path);
+        if (n.IsFolder && running.Count > 0)
+        {
+            MessageBox.Show(this, L.P($"Bukas pa ang: {string.Join(", ", running)}. Isara muna.", $"Still running: {string.Join(", ", running)}. Close it first."), "Game Booster");
+            return;
+        }
+        var warn = id.Safety == Safety.Safe ? "" : L.P("\n\nHindi ito junk. Siguraduhing hindi mo na ito kailangan.", "\n\nThis isn't junk. Make sure you don't need it.");
+        if (MessageBox.Show(this,
+                L.P($"Ilipat sa Recycle Bin ang\n{n.Path}\n({AppMover.Gb(n.Bytes)})?{warn}\n\nMababawi pa ito sa Recycle Bin.", $"Send to the Recycle Bin:\n{n.Path}\n({AppMover.Gb(n.Bytes)})?{warn}\n\nYou can still restore it from the Recycle Bin."),
+                "Game Booster", MessageBoxButton.YesNo, id.Safety == Safety.Safe ? MessageBoxImage.Question : MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            DiskScanner.ToRecycleBin(n.Path, n.IsFolder);
+            // Take it off the map and the totals above it.
+            n.Parent?.Children.Remove(n);
+            _bigFiles.Remove(n);
+            for (var p = n.Parent; p is not null; p = p.Parent) p.Bytes -= n.Bytes;
+            if (n.IsFolder) _bigFiles.RemoveAll(f => MoveRules.IsInside(f.Path, n.Path));
+            ShowDisk();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, L.P("Hindi nabura: ", "Couldn't delete: ") + ex.Message, "Game Booster");
         }
     }
 

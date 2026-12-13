@@ -125,3 +125,36 @@ public class AutoBoostAndMoveTests
         Assert.False(GameBooster.Core.MoveRules.IsInside(@"C:\Games\MIR40\a.exe", @"C:\Games\MIR4"));
     }
 }
+
+public class FolderIdentityTests
+{
+    const string Win = @"C:\Windows", User = @"C:\Users\Bench";
+    static GameBooster.Core.Identity Id(string p, bool dir = true) => GameBooster.Core.FolderIdentity.Identify(p, dir, Win, User);
+
+    [Fact]
+    public void Knows_system_and_safe_things()
+    {
+        Assert.Equal(GameBooster.Core.Safety.System, Id(@"C:\Windows\WinSxS").Safety);
+        Assert.Equal(GameBooster.Core.Safety.System, Id(@"C:\pagefile.sys", false).Safety);
+        Assert.Equal(GameBooster.Core.Safety.Safe, Id(@"C:\Users\Bench\AppData\Local\Temp").Safety);
+        Assert.Equal(GameBooster.Core.Safety.Safe, Id(@"C:\Users\Bench\AppData\Local\Google\Chrome\User Data\Default\Cache").Safety);
+        Assert.Equal(GameBooster.Core.Safety.Careful, Id(@"C:\Program Files (x86)\Steam\steamapps\common\MIR4").Safety);
+        Assert.Equal(GameBooster.Core.Safety.Careful, Id(@"C:\Users\Bench\Downloads").Safety);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Windows\Temp\x.tmp", false, false)]
+    [InlineData(@"C:\Program Files\App", true, false)]
+    [InlineData(@"C:\Users\Bench\Downloads", true, false)]
+    [InlineData(@"C:\Users\Bench\AppData\Local", true, false)]
+    [InlineData(@"C:\Users\Bench\AppData\Local\Temp", true, false)]
+    [InlineData(@"C:\pagefile.sys", false, false)]
+    [InlineData(@"C:\Users\Bench\Downloads\setup.exe", false, true)]
+    [InlineData(@"C:\Users\Bench\Videos\clip.mp4", false, true)]
+    [InlineData(@"C:\Games\OldGame", true, true)]
+    public void Delete_only_where_safe(string path, bool dir, bool ok)
+    {
+        var id = Id(path, dir);
+        Assert.Equal(ok, GameBooster.Core.FolderIdentity.CanDelete(path, id, Win, User));
+    }
+}

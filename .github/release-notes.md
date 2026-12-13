@@ -1,12 +1,13 @@
-## Game Booster v0.5.0
+## Game Booster v0.6.0
 
-**Paano i-install:** pindutin ang **I-update** sa taas ng app. Kung wala ka pang Game Booster, i-download ang `GameBooster-v0.5.0-win-x64.zip` sa ibaba, i-Extract All, at buksan ang `GameBooster.exe`.
+**How to install:** press **Update** at the top of the app. New here? Download `GameBooster-v0.6.0-win-x64.zip` below, Extract All, and open `GameBooster.exe`.
 
-### Bago
-- **Auto Boost:** binabantayan ang RAM at CPU. Kapag ilang segundo nang bumabagal ang PC, kusa itong nagre-refresh (linis RAM) o nagbo-boost. Isang beses lang bawat 5 minuto para hindi paulit-ulit. Naka-ON na agad sa "Refresh lang" (walang fine-freeze); puwedeng gawing Medium o High, o i-off, sa Settings o sa tray menu.
-- **Ilipat (bagong tab):** ilipat ang laro o app mula C: papunta sa D: o ibang drive nang hindi nasisira.
-  - Sinisiguro muna na sarado ang laro, may sapat na space, at hindi system folder.
-  - Kinokopya, sinusuri kung buo, tapos nag-iiwan ng link sa dating lugar kaya gumagana pa rin ang laro, shortcut, launcher at saves.
-  - Kapag may error o pinindot ang Itigil, ibinabalik sa dati ang lahat.
-  - May **Ibalik** button para ibalik sa C: anumang oras.
-  - Para sa Program Files, kailangan ng Run as Admin.
+### New
+- **Clean tab: Cleaner.** Finds temp files, Windows Update leftovers, crash reports, thumbnail cache, browser cache and the Recycle Bin. You see the list and sizes first (hover to see the files), choose what to delete, then confirm. Files in use are skipped. Personal files and game shader caches are never touched.
+- **Clean tab: What's taking up space?** Scans a drive and shows the biggest folders and files, with a plain label for what each one is (Steam game, Windows files, browser cache, your downloads...) and a badge: Safe to delete, Check first, or System. Click a folder to go inside.
+  - 🗑 sends to the **Recycle Bin**, so you can still restore it. Windows, Program Files and system files have no delete button.
+  - **Move** on a game folder opens the Move tab so you can put it on another drive.
+- **English is now the default language.** Switch to Filipino in Settings > Language or in the tray menu.
+
+### Fixes
+- Dropdowns and right-click menus now follow dark and light mode, so the text is readable.
