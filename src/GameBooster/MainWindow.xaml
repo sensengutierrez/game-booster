@@ -395,6 +395,13 @@
                             <StackPanel x:Name="RepairButtons"/>
                             <ProgressBar x:Name="RepairBar" Height="8" Margin="0,10,0,0" Maximum="100" Visibility="Collapsed"/>
                             <Button x:Name="RepairStop" Style="{StaticResource Btn}" Content="Itigil" Click="RepairStop_Click" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"/>
+                            <Border x:Name="RepairGuide" Background="{DynamicResource PanelHi}" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,10,0,0" Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock x:Name="GuideTitle" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
+                                    <StackPanel x:Name="GuideSteps" Margin="0,6,0,0"/>
+                                    <WrapPanel x:Name="GuideButtons" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                         <TextBox x:Name="RepairLog" Margin="0,10,0,0" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12"/>
                     </DockPanel>

@@ -1,18 +1,16 @@
-## Game Booster v0.9.0
+## Game Booster v0.9.1
 
-**How to install:** press **Update** at the top of the app. New here? Download `GameBooster-v0.9.0-win-x64.zip` below, Extract All, and open `GameBooster.exe`.
+**How to install:** press **Update** at the top of the app. New here? Download `GameBooster-v0.9.1-win-x64.zip` below, Extract All, and open `GameBooster.exe`.
 
 ### New
-- **Health tab: PC Health check.** One button checks:
-  - Disk health (SSD/HDD) and free space on every drive.
-  - RAM, temperature (where the PC reports it), battery wear, and when you last restarted.
-  - How many apps start with Windows.
-  
-  Each item gets Good / Check / Problem with plain advice, plus an overall score.
-- **Health tab: Repair.**
-  - **Fix app icons:** for apps with a blank picture or wrong logo. Resets the Windows icon cache.
-  - **Repair system files (SFC)** and **Repair Windows image (DISM)**, with progress and a live log (Run as Admin).
-  - **Fix internet (Flush DNS).**
-- **Idle screen.** When the mouse and keyboard aren't touched (for example while a game grinds), the laptop backlight fades down slowly, iPhone-style, and a dim, color-shifting digital clock appears. Games and apps keep running. Move the mouse or press a key to wake it.
-  - Settings > Idle screen: on/off, after how many minutes (default 3), brightness while dimmed (default 10%), clock on/off, and a **Try it** button.
-  - The clock drifts a little every minute so nothing burns into the screen. If the app closes while dimmed, brightness is restored on the next start.
+- **"What now?" guide after every repair.** After SFC, DISM, Fix app icons, driver check or Flush DNS, a card reads the result and tells you the next step:
+  - Nothing to do.
+  - Restart now (with a **⟳ Restart now** button).
+  - Run DISM, then SFC again (with buttons for each).
+- **Check drivers** (Health > Repair): finds devices with errors in Device Manager (missing, corrupt, disabled or stopped drivers) and unsigned drivers, says what each error means and how to fix it. Buttons open Device Manager and Windows Update's optional driver updates.
+- **Blank taskbar icons:** Fix app icons now also checks taskbar, Start menu and desktop shortcuts whose app or icon file is gone.
+  - Apps that moved to a new version folder, like Discord, can be fixed with one click (**Fix shortcuts**).
+  - For the rest, the guide shows how to unpin and pin again, or reinstall.
+
+### Fixes
+- Repair buttons are now aligned properly.

@@ -182,3 +182,131 @@ public static class HealthCheck
         return n;
     }
 }
+
+public sealed record ShortcutIssue(string Name, string Lnk, string Problem, string? NewTarget, string? NewIcon, bool OnTaskbar)
+{
+    public bool CanFix => NewTarget is not null || NewIcon is not null;
+}
+
+/// <summary>Finds shortcuts (taskbar, Start menu, desktop) whose app or icon file is gone: the blank icons.</summary>
+public static class ShortcutCheck
+{
+    public static string TaskbarDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar");
+
+    public static List<ShortcutIssue> Scan()
+    {
+        var issues = new List<ShortcutIssue>();
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is null) return issues;
+        dynamic ws = Activator.CreateInstance(shellType)!;
+        var dirs = new (string dir, bool taskbar)[]
+        {
+            (TaskbarDir, true),
+            (Environment.GetFolderPath(Environment.SpecialFolder.Programs), false),
+            (Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), false),
+            (Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), false),
+        };
+        foreach (var (dir, taskbar) in dirs)
+        {
+            if (!Directory.Exists(dir)) continue;
+            List<string> links;
+            try { links = Directory.EnumerateFiles(dir, "*.lnk", SearchOption.AllDirectories).ToList(); } catch { continue; }
+            foreach (var lnk in links)
+            {
+                try
+                {
+                    var sc = ws.CreateShortcut(lnk);
+                    string target = Environment.ExpandEnvironmentVariables((string)sc.TargetPath ?? "");
+                    string iconLoc = (string)sc.IconLocation ?? "";
+                    var icon = Environment.ExpandEnvironmentVariables(iconLoc.Split(',')[0].Trim());
+                    var name = Path.GetFileNameWithoutExtension(lnk);
+                    if (string.IsNullOrWhiteSpace(target)) continue; // Store apps and special items: no file target
+                    if (!File.Exists(target) && !Directory.Exists(target))
+                    {
+                        var fix = Newer(target);
+                        issues.Add(new(name, lnk, L.P("Wala na ang app sa dating lugar nito", "The app is no longer where the shortcut points"), fix, fix is not null && icon.Length > 0 && !File.Exists(icon) ? fix : null, taskbar));
+                        continue;
+                    }
+                    if (icon.Length > 0 && !File.Exists(icon))
+                    {
+                        var fixIcon = Newer(icon) ?? (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? target : null);
+                        issues.Add(new(name, lnk, L.P("Nawawala ang icon file", "The icon file is missing"), null, fixIcon, taskbar));
+                    }
+                }
+                catch { }
+            }
+        }
+        return issues;
+    }
+
+    private static string? Newer(string missing)
+    {
+        try
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(missing, @"^(.+)\\app-[\d.]+\\", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!m.Success || !Directory.Exists(m.Groups[1].Value)) return null;
+            var t = RepairAdvice.NewerVersionedTarget(missing, Directory.EnumerateDirectories(m.Groups[1].Value));
+            return t is not null && File.Exists(t) ? t : null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Points the shortcut at the app's new folder. Returns how many were fixed.</summary>
+    public static int Fix(IEnumerable<ShortcutIssue> issues)
+    {
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is null) return 0;
+        dynamic ws = Activator.CreateInstance(shellType)!;
+        int n = 0;
+        foreach (var i in issues.Where(i => i.CanFix))
+        {
+            try
+            {
+                var sc = ws.CreateShortcut(i.Lnk);
+                if (i.NewTarget is not null)
+                {
+                    sc.TargetPath = i.NewTarget;
+                    sc.WorkingDirectory = Path.GetDirectoryName(i.NewTarget);
+                }
+                if (i.NewIcon is not null) sc.IconLocation = i.NewIcon + ",0";
+                sc.Save();
+                n++;
+            }
+            catch { }
+        }
+        return n;
+    }
+}
+
+public sealed record DriverProblem(string Device, string Class, int Code, string What, string Fix);
+
+/// <summary>Devices with a problem in Device Manager, and drivers that aren't signed.</summary>
+public static class DriverCheck
+{
+    public static (List<DriverProblem> problems, List<string> unsigned) Run()
+    {
+        var problems = new List<DriverProblem>();
+        var unsigned = new List<string>();
+        try
+        {
+            using var s = new ManagementObjectSearcher("SELECT Name, PNPClass, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0");
+            foreach (ManagementObject o in s.Get())
+            {
+                var code = Convert.ToInt32(o["ConfigManagerErrorCode"] ?? 0);
+                if (code == 45) continue; // unplugged device, normal
+                var (what, fix) = RepairAdvice.DriverCode(code);
+                problems.Add(new(o["Name"]?.ToString() ?? "?", o["PNPClass"]?.ToString() ?? "", code, what, fix));
+            }
+        }
+        catch { }
+        try
+        {
+            using var s = new ManagementObjectSearcher("SELECT DeviceName FROM Win32_PnPSignedDriver WHERE IsSigned = FALSE");
+            foreach (ManagementObject o in s.Get())
+                if (o["DeviceName"]?.ToString() is { Length: > 0 } n) unsigned.Add(n);
+        }
+        catch { }
+        return (problems, unsigned.Distinct().ToList());
+    }
+}

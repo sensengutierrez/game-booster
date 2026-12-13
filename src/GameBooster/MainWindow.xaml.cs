@@ -1626,12 +1626,15 @@ public partial class MainWindow : Window
 
     private CancellationTokenSource? _repairCts;
     private readonly List<Button> _repairBtns = new();
+    private Func<Task>? _runSfc, _runDism;
+
+    private delegate Task<Advice?> RepairWork(IProgress<string> log, IProgress<double> pct, CancellationToken ct, Func<string> output);
 
     private void BuildRepairButtons()
     {
         RepairButtons.Children.Clear();
         _repairBtns.Clear();
-        void Add(string title, string info, bool admin, Func<IProgress<string>, IProgress<double>, CancellationToken, Task> work)
+        Func<Task> Add(string title, string info, bool admin, RepairWork work)
         {
             var b = new Button { Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6) };
             b.Content = new StackPanel
@@ -1642,7 +1645,7 @@ public partial class MainWindow : Window
                     new TextBlock { Text = info, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted") },
                 },
             };
-            b.Click += async (_, _) =>
+            async Task Go()
             {
                 if (admin && !Admin.IsAdmin())
                 {
@@ -1650,36 +1653,99 @@ public partial class MainWindow : Window
                     return;
                 }
                 await RunRepair(title, work);
-            };
+            }
+            b.Click += async (_, _) => await Go();
             _repairBtns.Add(b);
             RepairButtons.Children.Add(b);
+            return Go;
         }
         Add(L.P("Ayusin ang mga icon", "Fix app icons"),
-            L.P("Para sa mga app na walang picture o mali ang logo. Ire-reset ang icon cache; mawawala sandali ang taskbar.", "For apps with a blank or wrong icon. Resets the icon cache; the taskbar disappears for a moment."),
-            false, (log, _, _) => Repair.RebuildIconCacheAsync(log));
-        Add(L.P("Ayusin ang system files (SFC)", "Repair system files (SFC)"),
+            L.P("Para sa mga app na walang picture o mali ang logo. Inaayos din ang sirang shortcut.", "For apps with a blank or wrong icon. Also finds broken shortcuts."),
+            false, async (log, _, _, _) =>
+            {
+                await Repair.RebuildIconCacheAsync(log);
+                return await ShortcutAdvice(log);
+            });
+        _runSfc = Add(L.P("Ayusin ang system files (SFC)", "Repair system files (SFC)"),
             L.P("Hinahanap at inaayos ang sirang file ng Windows.", "Finds and fixes broken Windows files."),
-            true, async (log, pct, ct) => { var code = await Repair.SfcAsync(log, pct, ct); log.Report(L.P($"Tapos ang SFC (code {code}).", $"SFC finished (code {code}).")); });
-        Add(L.P("Ayusin ang Windows image (DISM)", "Repair Windows image (DISM)"),
+            true, async (log, pct, ct, output) => RepairAdvice.ForSfc(output(), await Repair.SfcAsync(log, pct, ct)));
+        _runDism = Add(L.P("Ayusin ang Windows image (DISM)", "Repair Windows image (DISM)"),
             L.P("Kapag hindi naayos ng SFC. Kailangan ng internet. Patakbuhin ulit ang SFC pagkatapos.", "When SFC can't fix it. Needs internet. Run SFC again after."),
-            true, async (log, pct, ct) => { var code = await Repair.DismAsync(log, pct, ct); log.Report(L.P($"Tapos ang DISM (code {code}).", $"DISM finished (code {code}).")); });
+            true, async (log, pct, ct, output) => RepairAdvice.ForDism(output(), await Repair.DismAsync(log, pct, ct)));
+        Add(L.P("Suriin ang drivers", "Check drivers"),
+            L.P("Hinahanap ang device na may error, sira o kulang na driver.", "Finds devices with errors and broken or missing drivers."),
+            false, async (log, _, _, _) => DriverAdvice(await Task.Run(DriverCheck.Run), log));
         Add(L.P("Ayusin ang internet (Flush DNS)", "Fix internet (Flush DNS)"),
             L.P("Para sa site o laro na ayaw mag-connect kahit may internet.", "For a site or game that won't connect even with internet."),
-            false, (log, _, _) => Repair.FlushDnsAsync(log));
+            false, async (log, _, _, _) =>
+            {
+                await Repair.FlushDnsAsync(log);
+                return new Advice(L.P("Tapos. Subukan ulit ang site o laro.", "Done. Try the site or game again."),
+                    new[] { L.P("Kung ayaw pa rin, i-restart ang router at ang PC.", "If it still won't connect, restart the router and the PC.") }, Level.Good);
+            });
     }
 
-    private async Task RunRepair(string title, Func<IProgress<string>, IProgress<double>, CancellationToken, Task> work)
+    private List<ShortcutIssue> _shortcutIssues = new();
+
+    private async Task<Advice> ShortcutAdvice(IProgress<string> log)
+    {
+        log.Report(L.P("Sinusuri ang mga shortcut sa taskbar, Start at desktop...", "Checking taskbar, Start and desktop shortcuts..."));
+        _shortcutIssues = await Task.Run(ShortcutCheck.Scan);
+        foreach (var i in _shortcutIssues)
+            log.Report($"• {i.Name}{(i.OnTaskbar ? " (taskbar)" : "")}: {i.Problem}");
+        if (_shortcutIssues.Count == 0)
+            return new(L.P("Na-reset ang icons at walang sirang shortcut.", "Icons were reset and no shortcut is broken."),
+                new[] { L.P("Kung may blangko pa ring icon, i-restart ang PC.", "If an icon is still blank, restart the PC."),
+                        L.P("Kung blangko pa rin pagkatapos: right-click ang icon sa taskbar > Unpin from taskbar, tapos buksan ang app sa Start at i-pin ulit.", "If it's still blank after: right-click the taskbar icon > Unpin from taskbar, then open the app from Start and pin it again.") },
+                Level.Good, Restart: true);
+        var fixable = _shortcutIssues.Count(i => i.CanFix);
+        var steps = new List<string>();
+        if (fixable > 0) steps.Add(L.P($"Pindutin ang Fix shortcuts: {fixable} ang kayang ayusin agad (lumipat lang ng folder ang app, gaya ng Discord).", $"Press Fix shortcuts: {fixable} can be fixed now (the app just moved folders, like Discord does)."));
+        if (_shortcutIssues.Any(i => !i.CanFix))
+        {
+            steps.Add(L.P("Sa iba: right-click ang blangkong icon sa taskbar > Unpin from taskbar.", "For the others: right-click the blank taskbar icon > Unpin from taskbar."));
+            steps.Add(L.P("Buksan ang app mula sa Start, right-click ang icon nito sa taskbar > Pin to taskbar.", "Open the app from Start, right-click its taskbar icon > Pin to taskbar."));
+            steps.Add(L.P("Kung wala na ang app sa Start, i-install ito ulit.", "If the app isn't in Start anymore, reinstall it."));
+        }
+        return new(L.P($"{_shortcutIssues.Count} sirang shortcut ang nakita (iyan ang blangkong icon).", $"Found {_shortcutIssues.Count} broken shortcuts (those are the blank icons)."), steps, Level.Warn, Next: fixable > 0 ? "shortcuts" : null);
+    }
+
+    private static Advice DriverAdvice((List<DriverProblem> problems, List<string> unsigned) r, IProgress<string> log)
+    {
+        foreach (var p in r.problems) log.Report($"✕ {p.Device} [{p.Class}] code {p.Code}: {p.What}. {p.Fix}");
+        foreach (var u in r.unsigned) log.Report(L.P($"! Hindi signed ang driver: {u}", $"! Unsigned driver: {u}"));
+        if (r.problems.Count == 0 && r.unsigned.Count == 0)
+            return new(L.P("Maayos ang lahat ng drivers.", "All drivers look fine."), Array.Empty<string>(), Level.Good);
+        var steps = new List<string>();
+        if (r.problems.Count > 0)
+        {
+            steps.Add(L.P($"{r.problems.Count} device ang may problema. Nasa log sa ibaba ang ayos ng bawat isa.", $"{r.problems.Count} devices have a problem. The log below says how to fix each."));
+            steps.Add(L.P("Pinakamadali: Windows Update > Advanced options > Optional updates, i-install ang driver updates.", "Easiest: Windows Update > Advanced options > Optional updates, install the driver updates."));
+            steps.Add(L.P("Para sa HP: buksan ang HP Support Assistant at i-update ang drivers.", "For HP: open HP Support Assistant and update drivers."));
+            steps.Add(L.P("Kung sira ang driver: Device Manager > right-click ang device > Uninstall device, tapos i-restart.", "If a driver is corrupt: Device Manager > right-click the device > Uninstall device, then restart."));
+        }
+        if (r.unsigned.Count > 0)
+            steps.Add(L.P("May driver na hindi signed. Kadalasan ok lang, pero mas ligtas kumuha ng bago mula sa gumawa.", "Some drivers aren't signed. Usually fine, but a newer one from the maker is safer."));
+        return new(r.problems.Count > 0 ? L.P("May device na may problema.", "Some devices have a problem.") : L.P("Walang sira, pero may hindi signed na driver.", "Nothing broken, but some drivers are unsigned."),
+            steps, r.problems.Count > 0 ? Level.Bad : Level.Warn, Next: "drivers");
+    }
+
+    private async Task RunRepair(string title, RepairWork work)
     {
         _repairCts = new CancellationTokenSource();
         foreach (var b in _repairBtns) b.IsEnabled = false;
+        RepairGuide.Visibility = Visibility.Collapsed;
         RepairBar.Visibility = RepairStop.Visibility = Visibility.Visible;
         RepairBar.IsIndeterminate = true;
         RepairLog.Text = title + "\n";
-        var log = new Progress<string>(l => { RepairLog.AppendText(l + "\n"); RepairLog.ScrollToEnd(); });
+        var all = new System.Text.StringBuilder();
+        var ui = new Progress<string>(l => { RepairLog.AppendText(l + "\n"); RepairLog.ScrollToEnd(); });
+        var log = new SyncLog(l => { lock (all) all.AppendLine(l); ((IProgress<string>)ui).Report(l); });
         var pct = new Progress<double>(p => { RepairBar.IsIndeterminate = false; RepairBar.Value = p; });
+        Advice? advice = null;
         try
         {
-            await work(log, pct, _repairCts.Token);
+            advice = await work(log, pct, _repairCts.Token, () => { lock (all) return all.ToString(); });
             Sounds.Launch();
         }
         catch (OperationCanceledException) { RepairLog.AppendText(L.P("Itinigil.\n", "Stopped.\n")); }
@@ -1689,6 +1755,63 @@ public partial class MainWindow : Window
             foreach (var b in _repairBtns) b.IsEnabled = true;
             RepairBar.Visibility = RepairStop.Visibility = Visibility.Collapsed;
         }
+        if (advice is not null) ShowGuide(advice);
+    }
+
+    private sealed class SyncLog(Action<string> report) : IProgress<string>
+    {
+        public void Report(string value) => report(value);
+    }
+
+    /// <summary>The "what now?" card after a repair.</summary>
+    private void ShowGuide(Advice a)
+    {
+        GuideTitle.Text = a.Title;
+        RepairGuide.BorderBrush = (Brush)FindResource(a.Level switch { Level.Good => "Good", Level.Warn => "Warn", Level.Bad => "Bad", _ => "Line" });
+        GuideSteps.Children.Clear();
+        var n = 1;
+        foreach (var s in a.Steps)
+            GuideSteps.Children.Add(new TextBlock { Text = $"{n++}. {s}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+        GuideButtons.Children.Clear();
+        Button B(string text, Func<Task> click)
+        {
+            var b = new Button { Style = (Style)FindResource("Btn"), Content = text, Margin = new Thickness(0, 0, 8, 4) };
+            b.Click += async (_, _) => await click();
+            GuideButtons.Children.Add(b);
+            return b;
+        }
+        if (a.Next == "dism" && _runDism is not null) B(L.P("Run DISM", "Run DISM"), _runDism);
+        if (a.Next == "sfc" && _runSfc is not null) B(L.P("Run SFC again", "Run SFC again"), _runSfc);
+        if (a.Next == "shortcuts")
+            B(L.P("Fix shortcuts", "Fix shortcuts"), async () =>
+            {
+                var fixedN = await Task.Run(() => ShortcutCheck.Fix(_shortcutIssues));
+                var log = new SyncLog(l => RepairLog.AppendText(l + "\n"));
+                log.Report(L.P($"Naayos ang {fixedN} shortcut.", $"Fixed {fixedN} shortcuts."));
+                await Repair.RebuildIconCacheAsync(log);
+                ShowGuide(await ShortcutAdvice(log));
+            });
+        if (a.Next == "drivers")
+        {
+            B(L.P("Buksan ang Device Manager", "Open Device Manager"), () => { Open("devmgmt.msc"); return Task.CompletedTask; });
+            B(L.P("Optional updates", "Optional updates"), () => { Open("ms-settings:windowsupdate-optionalupdates"); return Task.CompletedTask; });
+        }
+        if (a.Steps.Any(s => s.Contains("Unpin"))) B(L.P("Buksan ang taskbar shortcuts", "Open taskbar shortcuts"), () => { Open(ShortcutCheck.TaskbarDir); return Task.CompletedTask; });
+        if (a.Restart) B(L.P("⟳ Restart now", "⟳ Restart now"), () => { RestartPc(); return Task.CompletedTask; });
+        RepairGuide.Visibility = Visibility.Visible;
+    }
+
+    private static void Open(string what)
+    {
+        try { Process.Start(new ProcessStartInfo(what) { UseShellExecute = true })?.Dispose(); } catch { }
+    }
+
+    private void RestartPc()
+    {
+        if (MessageBox.Show(this, L.P("I-restart na ang PC? I-save muna ang ginagawa mo sa ibang apps.", "Restart the PC now? Save your work in other apps first."),
+                "Game Booster", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try { App.Engine.Restore(); } catch { }
+        try { Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 5") { CreateNoWindow = true, UseShellExecute = false })?.Dispose(); } catch { }
     }
 
     private void RepairStop_Click(object sender, RoutedEventArgs e) => _repairCts?.Cancel();

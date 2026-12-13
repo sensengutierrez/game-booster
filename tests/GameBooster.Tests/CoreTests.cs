@@ -261,3 +261,28 @@ public class HealthRuleTests
         Assert.Equal(93, s);
     }
 }
+
+public class RepairAdviceTests
+{
+    [Fact]
+    public void Sfc_results_lead_to_the_right_next_step()
+    {
+        var ok = GameBooster.Core.RepairAdvice.ForSfc("Windows Resource Protection did not find any integrity violations.", 0);
+        Assert.False(ok.Restart);
+        var fixedIt = GameBooster.Core.RepairAdvice.ForSfc("Windows Resource Protection found corrupt files and successfully repaired them.", 0);
+        Assert.True(fixedIt.Restart);
+        var cant = GameBooster.Core.RepairAdvice.ForSfc("Windows Resource Protection found corrupt files but was unable to fix some of them.", 0);
+        Assert.Equal("dism", cant.Next);
+        var dism = GameBooster.Core.RepairAdvice.ForDism("The restore operation completed successfully.", 0);
+        Assert.Equal("sfc", dism.Next);
+    }
+
+    [Fact]
+    public void Finds_newer_discord_folder()
+    {
+        var t = GameBooster.Core.RepairAdvice.NewerVersionedTarget(@"C:\Users\A\AppData\Local\Discord\app-1.0.9100\Discord.exe",
+            new[] { @"C:\Users\A\AppData\Local\Discord\app-1.0.9200", @"C:\Users\A\AppData\Local\Discord\packages", @"C:\Users\A\AppData\Local\Discord\app-1.0.9150" });
+        Assert.Equal(@"C:\Users\A\AppData\Local\Discord\app-1.0.9200\Discord.exe", t);
+        Assert.Null(GameBooster.Core.RepairAdvice.NewerVersionedTarget(@"C:\X\foo.exe", Array.Empty<string>()));
+    }
+}
