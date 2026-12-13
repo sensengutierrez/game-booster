@@ -197,3 +197,24 @@ public class AppDiscoveryTests
         Assert.True(GameBooster.Core.AppDiscovery.IsSteamTool("Steamworks Common Redistributables"));
     }
 }
+
+public class InstallRootTests
+{
+    static readonly HashSet<string> Dirs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        @"C:\Program Files (x86)\Steam\steamapps\common\MIR4\Engine",
+        @"C:\Wemade\MIR4\Engine",
+    };
+    static string R(string p) => GameBooster.Core.AppDiscovery.InstallRoot(p, Dirs.Contains);
+
+    [Theory]
+    [InlineData(@"C:\Program Files (x86)\Steam\steamapps\common\MIR4\MIR4\Binaries\Win64", @"C:\Program Files (x86)\Steam\steamapps\common\MIR4")]
+    [InlineData(@"C:\Program Files (x86)\Steam\steamapps\common\MIR4\MIR4", @"C:\Program Files (x86)\Steam\steamapps\common\MIR4")]
+    [InlineData(@"C:\Program Files (x86)\Steam\steamapps\common\MIR4", @"C:\Program Files (x86)\Steam\steamapps\common\MIR4")]
+    [InlineData(@"C:\Wemade\MIR4\MIR4\Binaries\Win64", @"C:\Wemade\MIR4")]
+    [InlineData(@"C:\Games\Foo\bin\x64", @"C:\Games\Foo")]
+    [InlineData(@"C:\Program Files\App\bin", @"C:\Program Files\App")]
+    [InlineData(@"C:\Program Files\bin", @"C:\Program Files\bin")]
+    [InlineData(@"C:\Games\Foo", @"C:\Games\Foo")]
+    public void Finds_whole_game_folder(string from, string root) => Assert.Equal(root, R(from));
+}

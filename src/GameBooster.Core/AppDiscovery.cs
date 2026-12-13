@@ -61,6 +61,44 @@ public static class AppDiscovery
         return score;
     }
 
+    private static readonly HashSet<string> SubFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bin", "bin32", "bin64", "binaries", "win64", "win32", "x64", "x86", "amd64", "release", "shipping",
+        "client", "game", "app", "launcher", "windows", "windowsnoeditor", "data", "exe",
+    };
+
+    private static readonly string[] Containers =
+    {
+        "program files", "program files (x86)", "common", "steamapps", "steamlibrary", "games", "game",
+        "epic games", "riot games", "garena", "wemade", "xboxgames", "users", "appdata", "local", "roaming", "programs",
+    };
+
+    /// <summary>
+    /// The whole game's folder from the folder of its exe. Unreal games keep the exe deep inside
+    /// (MIR4\MIR4\Binaries\Win64), so moving only that folder would leave most of the game behind.
+    /// Walks up past folders like Binaries/Win64/bin, and past the Unreal project folder when an
+    /// "Engine" folder sits beside it. Never goes up into Program Files, steamapps\common and similar.
+    /// </summary>
+    public static string InstallRoot(string folder, Func<string, bool> dirExists)
+    {
+        var f = folder.Replace('/', '\\').TrimEnd('\\');
+        string? Parent(string p)
+        {
+            var i = p.LastIndexOf('\\');
+            return i > 2 ? p[..i] : null;
+        }
+        string Name(string p) => p[(p.LastIndexOf('\\') + 1)..];
+        bool IsContainer(string? p) => p is null || p.Length <= 3 || Containers.Contains(Name(p).ToLowerInvariant());
+
+        // Up past Binaries\Win64 and the like.
+        while (SubFolders.Contains(Name(f)) && !IsContainer(Parent(f))) f = Parent(f)!;
+        // Unreal: <Root>\<Project>\Binaries + <Root>\Engine. The game is <Root>.
+        var up = Parent(f);
+        if (!IsContainer(up) && dirExists(up + "\\Engine") && !string.Equals(Name(f), "Engine", StringComparison.OrdinalIgnoreCase))
+            f = up!;
+        return f;
+    }
+
     /// <summary>The exe path from a registry DisplayIcon value like "\"C:\\App\\app.exe\",0".</summary>
     public static string? ExeFromIcon(string? displayIcon)
     {

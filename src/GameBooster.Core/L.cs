@@ -93,6 +93,7 @@ public static class L
         ["Mga folder"] = "Folders",
         ["Pinakamalaking file"] = "Biggest files",
         ["⬆ Taas"] = "⬆ Up",
+        ["Gamitin ang buong folder"] = "Use the whole folder",
         ["Wika / Language"] = "Language / Wika",
         ["Edge panel (sa gilid ng screen)"] = "Edge panel (on the screen edge)",
         ["Ipakita ang edge panel"] = "Show the edge panel",

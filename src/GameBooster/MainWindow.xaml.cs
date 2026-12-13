@@ -1306,7 +1306,12 @@ public partial class MainWindow : Window
 
     // ---------- Move C: to another drive ----------
 
-    private string? _moveFolder;
+    private string? _moveFolder, _moveRoot;
+
+    private void MoveUseRoot_Click(object sender, RoutedEventArgs e)
+    {
+        if (_moveRoot is not null) _ = SelectMoveFolder(_moveRoot);
+    }
     private CancellationTokenSource? _moveCts;
     private int _measureId;
 
@@ -1317,8 +1322,9 @@ public partial class MainWindow : Window
         {
             var dir = System.IO.Path.GetDirectoryName(g.ExePath);
             if (dir is null || !dir.StartsWith("C:", StringComparison.OrdinalIgnoreCase)) continue;
-            var b = new Button { Style = (Style)FindResource("Btn"), Content = g.Name, ToolTip = L.P("Pumili ng folder simula sa folder ng larong ito", "Pick a folder starting from this game's folder") };
-            b.Click += (_, _) => PickMoveFolder(dir);
+            var root = AppCatalog.Root(dir)!;
+            var b = new Button { Style = (Style)FindResource("Btn"), Content = g.Name, ToolTip = root };
+            b.Click += (_, _) => _ = SelectMoveFolder(root);
             MoveGameButtons.Children.Add(b);
         }
         RefreshMovedList();
@@ -1343,6 +1349,12 @@ public partial class MainWindow : Window
     {
         _moveFolder = folder.TrimEnd('\\');
         MoveSource.Text = _moveFolder;
+        // Picked only part of a game (like its Binaries\Win64 folder)? Offer the whole game folder.
+        _moveRoot = AppCatalog.Root(_moveFolder);
+        var partial = _moveRoot is not null && !string.Equals(_moveRoot, _moveFolder, StringComparison.OrdinalIgnoreCase);
+        MoveRootHint.Visibility = partial ? Visibility.Visible : Visibility.Collapsed;
+        if (partial)
+            MoveRootText.Text = L.P($"Bahagi lang ito ng laro. Ang buong laro ay nasa:\n{_moveRoot}", $"This is only part of the game. The whole game is in:\n{_moveRoot}");
         MoveGo.IsEnabled = false;
         MoveDrive.Items.Clear();
         foreach (var d in AppMover.TargetDrives(_moveFolder))
@@ -1361,8 +1373,7 @@ public partial class MainWindow : Window
         MoveSize.Text = L.P("Kinukuwenta ang laki...", "Measuring size...");
         var (bytes, files, links) = await Task.Run(() => AppMover.Measure(_moveFolder));
         if (id != _measureId) return;
-        MoveSize.Text = L.P($"{AppMover.Gb(bytes)} · {files:N0} files", $"{AppMover.Gb(bytes)} · {files:N0} files")
-            + (links ? L.P("  ·  May link sa loob: hindi ligtas ilipat.", "  ·  Has a link inside: not safe to move.") : "");
+        MoveSize.Text = $"{AppMover.Gb(bytes)} · {files:N0} files" + (links ? "\n" + AppMover.LinkInsideMessage(_moveFolder) : "");
         MoveGo.IsEnabled = !links;
     }
 

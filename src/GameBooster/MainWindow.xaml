@@ -296,7 +296,13 @@
                         <Border Background="{DynamicResource Panel}" CornerRadius="10" Padding="14,10" Margin="0,12,0,0">
                             <StackPanel>
                                 <TextBlock x:Name="MoveSource" Text="Wala pang napiling folder." TextWrapping="Wrap" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="MoveSize" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="MoveSize" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                <Border x:Name="MoveRootHint" Background="{DynamicResource PanelHi}" BorderBrush="{StaticResource Warn}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,8,0,0" Visibility="Collapsed">
+                                    <DockPanel>
+                                        <Button x:Name="MoveUseRoot" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Gamitin ang buong folder" Margin="8,0,0,0" Click="MoveUseRoot_Click"/>
+                                        <TextBlock x:Name="MoveRootText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                     <TextBlock Text="Ilipat sa:" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <ComboBox x:Name="MoveDrive" MinWidth="240"/>

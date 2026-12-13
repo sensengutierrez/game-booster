@@ -110,7 +110,7 @@ public static class AppCatalog
                     var loc = (k.GetValue("InstallLocation") as string)?.Trim().Trim('"').TrimEnd('\\');
                     var exe = AppDiscovery.ExeFromIcon(k.GetValue("DisplayIcon") as string);
                     if (exe is not null && !File.Exists(exe)) exe = null;
-                    if (string.IsNullOrWhiteSpace(loc) || !Directory.Exists(loc)) loc = exe is not null ? Path.GetDirectoryName(exe) : null;
+                    if (string.IsNullOrWhiteSpace(loc) || !Directory.Exists(loc)) loc = exe is not null ? Root(Path.GetDirectoryName(exe)) : null;
                     if (loc is not null && loc.Contains(steamCommon, StringComparison.OrdinalIgnoreCase)) continue; // Steam list has it
                     if (loc is not null && loc.Length <= 3) loc = null;
                     exe ??= loc is not null ? GuessExe(loc, name) : null;
@@ -153,13 +153,16 @@ public static class AppCatalog
                     if (string.IsNullOrWhiteSpace(target) || !target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(target)) continue;
                     if (MoveRules.IsInside(target, win)) continue; // Windows tools
                     if (AppDiscovery.ExeScore(Path.GetFileName(target), name, 1 << 20) < 0) continue;
-                    item = new InstalledApp(name, target, Path.GetDirectoryName(target), StartSource);
+                    item = new InstalledApp(name, target, Root(Path.GetDirectoryName(target)), StartSource);
                 }
                 catch { }
                 if (item is not null) yield return item;
             }
         }
     }
+
+    /// <summary>The game's whole folder, not just the folder its exe sits in.</summary>
+    public static string? Root(string? folder) => folder is null ? null : AppDiscovery.InstallRoot(folder, Directory.Exists);
 
     /// <summary>Best guess at the exe that starts the app, looking up to 3 folders deep.</summary>
     public static string? GuessExe(string folder, string name)

@@ -111,7 +111,7 @@ public static class AppMover
 
         var (bytes, _, links) = await Task.Run(() => Measure(folder, ct), ct);
         if (links)
-            throw new InvalidOperationException(L.P("May link na folder sa loob nito, kaya hindi ito ligtas ilipat.", "It has a linked folder inside, so it isn't safe to move."));
+            throw new InvalidOperationException(LinkInsideMessage(folder));
         if (!MoveRules.EnoughSpace(bytes, target.AvailableFreeSpace))
             throw new InvalidOperationException(L.P(
                 $"Kulang ang space sa {target.Name}: kailangan {Gb(bytes + (1L << 30))}, may {Gb(target.AvailableFreeSpace)} lang.",
@@ -290,6 +290,16 @@ public static class AppMover
             Directory.Delete(folder, true);
         }
         catch { }
+    }
+
+    /// <summary>Explains a link found inside a folder, and what to do when it is one of our own moves.</summary>
+    public static string LinkInsideMessage(string folder)
+    {
+        var ours = Load().Items.FirstOrDefault(i => MoveRules.IsInside(i.Original, folder));
+        return ours is not null
+            ? L.P($"Bahagi nito ({ours.Original}) ay nailipat na dati. Pindutin muna ang Ibalik doon sa \"Mga nailipat na\", tapos ilipat ulit ang buong folder.",
+                  $"Part of it ({ours.Original}) was moved before. Press Move back on it under \"Moved folders\" first, then move the whole folder.")
+            : L.P("May link na folder sa loob nito, kaya hindi ito ligtas ilipat.", "It has a linked folder inside, so it isn't safe to move.");
     }
 
     public static string Gb(long bytes) => bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{bytes / 1048576.0:0} MB";
