@@ -336,8 +336,27 @@ public partial class MainWindow : Window
         RefreshSide();
     }
 
+    /// <summary>Shows the list of installed apps and games. Returns the pick, "browse" or nothing.</summary>
+    private (InstalledApp? app, bool browse) PickInstalled(string title, AppPicker.Mode mode)
+    {
+        var w = new AppPicker(this, title, mode);
+        if (w.ShowDialog() != true) return (null, false);
+        return (w.Picked, w.Browse);
+    }
+
     private void AddGame_Click(object sender, RoutedEventArgs e)
     {
+        var (app, browse) = PickInstalled(L.P("Magdagdag ng laro", "Add a game"), AppPicker.Mode.App);
+        if (app?.Exe is { } exe)
+        {
+            if (App.Settings.Games.Any(g => string.Equals(g.ExePath, exe, StringComparison.OrdinalIgnoreCase))) return;
+            App.Settings.Games.Add(new GameEntry { Name = app.Name, ExePath = exe, Profile = _profile });
+            App.SaveSettings();
+            RefreshGames();
+            EdgeAppsChanged();
+            return;
+        }
+        if (!browse) return;
         var dlg = new OpenFileDialog { Filter = L.P("Laro (*.exe)|*.exe", "Game (*.exe)|*.exe"), Title = L.P("Piliin ang .exe ng laro", "Pick the game's .exe") };
         if (dlg.ShowDialog(this) != true) return;
         if (App.Settings.Games.Any(g => string.Equals(g.ExePath, dlg.FileName, StringComparison.OrdinalIgnoreCase)))
@@ -359,6 +378,7 @@ public partial class MainWindow : Window
         App.Settings.Games.Add(new GameEntry { Name = name.Trim(), ExePath = dlg.FileName, Profile = _profile });
         App.SaveSettings();
         RefreshGames();
+        EdgeAppsChanged();
     }
 
     private void RemoveGame_Click(object sender, RoutedEventArgs e)
@@ -801,6 +821,16 @@ public partial class MainWindow : Window
 
     public void AddQuickAppFromEdge()
     {
+        var (app, browse) = PickInstalled(L.P("Magdagdag ng app", "Add an app"), AppPicker.Mode.App);
+        if (app?.Exe is { } exe)
+        {
+            if (App.Settings.QuickApps.Any(a => string.Equals(a.Path, exe, StringComparison.OrdinalIgnoreCase))) return;
+            App.Settings.QuickApps.Add(new QuickApp { Name = app.Name, Path = exe });
+            App.SaveSettings();
+            EdgeAppsChanged();
+            return;
+        }
+        if (!browse) return;
         var dlg = new OpenFileDialog { Filter = "Apps (*.exe;*.lnk)|*.exe;*.lnk", Title = L.P("Pumili ng app para sa side panel", "Pick an app for the side panel"), DereferenceLinks = true };
         var ok = IsVisible ? dlg.ShowDialog(this) : dlg.ShowDialog();
         if (ok != true) return;
@@ -1294,7 +1324,12 @@ public partial class MainWindow : Window
         RefreshMovedList();
     }
 
-    private void MovePick_Click(object sender, RoutedEventArgs e) => PickMoveFolder(null);
+    private void MovePick_Click(object sender, RoutedEventArgs e)
+    {
+        var (app, browse) = PickInstalled(L.P("Piliin ang ililipat", "Pick what to move"), AppPicker.Mode.Folder);
+        if (app?.Folder is { } folder) _ = SelectMoveFolder(folder);
+        else if (browse) PickMoveFolder(null);
+    }
 
     private void PickMoveFolder(string? start)
     {

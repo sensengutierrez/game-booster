@@ -158,3 +158,42 @@ public class FolderIdentityTests
         Assert.Equal(ok, GameBooster.Core.FolderIdentity.CanDelete(path, id, Win, User));
     }
 }
+
+public class AppDiscoveryTests
+{
+    [Fact]
+    public void Reads_steam_library_and_manifest()
+    {
+        var vdf = "\"libraryfolders\"\n{\n \"0\"\n {\n  \"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n }\n \"1\"\n {\n  \"path\"\t\t\"D:\\\\SteamLibrary\"\n }\n}";
+        Assert.Equal(new[] { @"C:\Program Files (x86)\Steam", @"D:\SteamLibrary" }, GameBooster.Core.AppDiscovery.VdfValues(vdf, "path"));
+        var acf = "\"AppState\"\n{\n \"appid\"\t\t\"1623660\"\n \"name\"\t\t\"MIR4\"\n \"installdir\"\t\t\"MIR4\"\n}";
+        Assert.Equal(("1623660", "MIR4", "MIR4"), GameBooster.Core.AppDiscovery.ParseAcf(acf));
+    }
+
+    [Fact]
+    public void Picks_the_game_exe_not_the_helpers()
+    {
+        int S(string p, long b = 5_000_000) => GameBooster.Core.AppDiscovery.ExeScore(p, "MIR4", b);
+        Assert.True(S("MIR4.exe") > S(@"MIR4\Binaries\Win64\MIR4-Win64-Shipping.exe", 90_000_000) - 30);
+        Assert.True(S("MIR4.exe") > S("Launcher.exe"));
+        Assert.True(S("unins000.exe") < 0);
+        Assert.True(S(@"EasyAntiCheat\EasyAntiCheat_EOS_Setup.exe") < 0);
+        Assert.True(S("UE4PrereqSetup_x64.exe") < 0);
+    }
+
+    [Theory]
+    [InlineData("\"C:\\Apps\\Foo\\foo.exe\",0", "C:\\Apps\\Foo\\foo.exe")]
+    [InlineData("C:\\Apps\\Foo\\foo.exe", "C:\\Apps\\Foo\\foo.exe")]
+    [InlineData("C:\\Apps\\Foo\\unins000.exe,0", null)]
+    [InlineData("C:\\Apps\\Foo\\foo.ico", null)]
+    public void Exe_from_display_icon(string icon, string? exe) => Assert.Equal(exe, GameBooster.Core.AppDiscovery.ExeFromIcon(icon));
+
+    [Fact]
+    public void Filters_noise() 
+    {
+        Assert.True(GameBooster.Core.AppDiscovery.IsNoise("Microsoft Visual C++ 2015-2022 Redistributable (x64)"));
+        Assert.True(GameBooster.Core.AppDiscovery.IsNoise("Intel(R) Chipset Device Software"));
+        Assert.False(GameBooster.Core.AppDiscovery.IsNoise("Google Chrome"));
+        Assert.True(GameBooster.Core.AppDiscovery.IsSteamTool("Steamworks Common Redistributables"));
+    }
+}

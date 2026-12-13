@@ -1,13 +1,10 @@
-## Game Booster v0.6.0
+## Game Booster v0.7.0
 
-**How to install:** press **Update** at the top of the app. New here? Download `GameBooster-v0.6.0-win-x64.zip` below, Extract All, and open `GameBooster.exe`.
+**How to install:** press **Update** at the top of the app. New here? Download `GameBooster-v0.7.0-win-x64.zip` below, Extract All, and open `GameBooster.exe`.
 
 ### New
-- **Clean tab: Cleaner.** Finds temp files, Windows Update leftovers, crash reports, thumbnail cache, browser cache and the Recycle Bin. You see the list and sizes first (hover to see the files), choose what to delete, then confirm. Files in use are skipped. Personal files and game shader caches are never touched.
-- **Clean tab: What's taking up space?** Scans a drive and shows the biggest folders and files, with a plain label for what each one is (Steam game, Windows files, browser cache, your downloads...) and a badge: Safe to delete, Check first, or System. Click a folder to go inside.
-  - 🗑 sends to the **Recycle Bin**, so you can still restore it. Windows, Program Files and system files have no delete button.
-  - **Move** on a game folder opens the Move tab so you can put it on another drive.
-- **English is now the default language.** Switch to Filipino in Settings > Language or in the tray menu.
-
-### Fixes
-- Dropdowns and right-click menus now follow dark and light mode, so the text is readable.
+- **Pick from a list instead of digging through folders.** Add Game, the **+** on the side and edge panels, and the Move tab now open a list of every installed app and game, with icons and a search box.
+  - **Steam games** from every Steam library (C:, D: and others) are listed first, marked "Steam".
+  - Also lists installed programs (like Apps & features) and Start menu / desktop shortcuts.
+  - The right .exe is picked for you. "Browse for .exe..." is still there for anything not listed.
+- In the Move tab the list shows only games and apps on C: that are safe to move.
