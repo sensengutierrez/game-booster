@@ -110,7 +110,7 @@ public static class OrphanScan
             {
                 try
                 {
-                    if (AppMover.IsLink(d) || MoveRules.WhyNot(d, win, user) is not null) continue;
+                    if (AppMover.IsLink(d) || MoveRules.WhyNot(d, win, user) is not null || IsSystemOwned(d)) continue;
                     if (Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories).Any()) continue;
                     var di = new DirectoryInfo(d);
                     result.Add(new(di.Name, OrphanKind.Folder, d, di.LastWriteTime, 0, L.P("Walang laman na folder ng naalis na app", "Empty folder of a removed app")));
@@ -119,6 +119,28 @@ public static class OrphanScan
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// Folders Windows itself owns (ModifiableWindowsApps, WindowsApps, Windows Defender...). They look
+    /// empty but Windows keeps them on purpose, and only TrustedInstaller may touch them.
+    /// </summary>
+    private static bool IsSystemOwned(string dir)
+    {
+        var name = Path.GetFileName(dir.TrimEnd('\\'));
+        if (name.StartsWith("Windows", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase)
+            || name is "Internet Explorer" or "Common Files" or "Reference Assemblies" or "MSBuild" or "Uninstall Information" or "dotnet" or "PackageManagement" or "ModifiableWindowsApps")
+            return true;
+        try
+        {
+            var di = new DirectoryInfo(dir);
+            if (di.Attributes.HasFlag(FileAttributes.System)) return true;
+            var owner = di.GetAccessControl().GetOwner(typeof(System.Security.Principal.NTAccount))?.Value ?? "";
+            if (owner.Contains("TrustedInstaller", StringComparison.OrdinalIgnoreCase) || owner.StartsWith("NT AUTHORITY\\SYSTEM", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        catch { return true; } // can't tell: leave it alone
+        return false;
     }
 
     private static List<InstalledApp> SafeInstalled()

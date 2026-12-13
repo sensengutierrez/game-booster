@@ -44,7 +44,7 @@ public static class MoveRules
 
         if (IsInside(f, win))
             return L.P("Nasa loob ng Windows folder. Hindi ito ginagalaw.", "Inside the Windows folder. Never touched.");
-        if (f.Contains("\\WindowsApps", StringComparison.OrdinalIgnoreCase))
+        if (f.Contains("\\WindowsApps", StringComparison.OrdinalIgnoreCase) || f.Contains("\\ModifiableWindowsApps", StringComparison.OrdinalIgnoreCase))
             return L.P("Microsoft Store app ito. Ilipat ito sa Settings > Apps ng Windows.", "This is a Microsoft Store app. Move it from Windows Settings > Apps.");
         foreach (var bad in new[] { "\\Common Files", "\\Windows Defender", "\\Microsoft\\Edge", "\\GameBooster" })
             if (f.Contains(bad, StringComparison.OrdinalIgnoreCase))
