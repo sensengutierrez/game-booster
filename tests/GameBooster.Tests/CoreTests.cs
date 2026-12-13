@@ -71,3 +71,57 @@ public class CoreTests
         Assert.Empty(JsonStore.Load<AppSettings>(path).Games);
     }
 }
+
+public class AutoBoostAndMoveTests
+{
+    [Fact]
+    public void AutoBoost_ignores_short_spike_and_waits_cooldown()
+    {
+        var p = new GameBooster.Core.AutoBoostPolicy();
+        var t = new DateTime(2026, 1, 1, 10, 0, 0);
+        long free = 2L * 1024 * 1024 * 1024;
+        Assert.Null(p.Check(90, free, 10, t));
+        Assert.Null(p.Check(50, free, 10, t.AddSeconds(2)));   // spike over
+        Assert.Null(p.Check(90, free, 10, t.AddSeconds(4)));
+        Assert.Null(p.Check(90, free, 10, t.AddSeconds(6)));
+        Assert.NotNull(p.Check(90, free, 10, t.AddSeconds(8))); // 3 in a row
+        for (int i = 1; i <= 10; i++) Assert.Null(p.Check(95, free, 10, t.AddSeconds(8 + 2 * i))); // cooldown
+        Assert.NotNull(p.Check(95, free, 10, t.AddMinutes(6)));
+    }
+
+    [Fact]
+    public void AutoBoost_low_free_ram_counts_even_below_percent()
+    {
+        var p = new GameBooster.Core.AutoBoostPolicy();
+        var t = DateTime.Now;
+        long low = 300L * 1024 * 1024;
+        p.Check(70, low, 0, t); p.Check(70, low, 0, t.AddSeconds(2));
+        Assert.NotNull(p.Check(70, low, 0, t.AddSeconds(4)));
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files", false)]
+    [InlineData(@"C:\Program Files (x86)\", false)]
+    [InlineData(@"C:\Windows\System32", false)]
+    [InlineData(@"C:\", false)]
+    [InlineData(@"C:\Users\Bench", false)]
+    [InlineData(@"C:\Users\Bench\AppData\Local", false)]
+    [InlineData(@"C:\Program Files\WindowsApps\Foo", false)]
+    [InlineData(@"C:\Program Files\Common Files\X", false)]
+    [InlineData(@"C:\Program Files (x86)\Steam\steamapps\common\MIR4", true)]
+    [InlineData(@"C:\Games\MIR4", true)]
+    [InlineData(@"C:\Users\Bench\AppData\Local\SomeGame", true)]
+    public void MoveRules_blocks_system_folders(string path, bool ok)
+    {
+        var why = GameBooster.Core.MoveRules.WhyNot(path, @"C:\Windows", @"C:\Users\Bench");
+        Assert.Equal(ok, why is null);
+    }
+
+    [Fact]
+    public void MoveRules_target_keeps_the_path()
+    {
+        Assert.Equal(@"D:\GameBooster Moved\C\Games\MIR4", GameBooster.Core.MoveRules.TargetFor(@"C:\Games\MIR4\", @"D:\"));
+        Assert.True(GameBooster.Core.MoveRules.IsInside(@"C:\Games\MIR4\bin\a.exe", @"C:\Games\MIR4"));
+        Assert.False(GameBooster.Core.MoveRules.IsInside(@"C:\Games\MIR40\a.exe", @"C:\Games\MIR4"));
+    }
+}

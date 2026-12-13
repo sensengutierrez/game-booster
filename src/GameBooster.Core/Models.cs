@@ -105,6 +105,11 @@ public sealed class AppSettings
     public double EdgePos { get; set; } = 0.35;
     public bool Sounds { get; set; } = true;
     public bool LaunchAnimation { get; set; } = true;
+    /// <summary>Boost on its own when the PC slows down.</summary>
+    public bool AutoBoost { get; set; } = true;
+    /// <summary>"Refresh" (clean RAM only, nothing frozen), "Medium" or "High".</summary>
+    public string AutoBoostLevel { get; set; } = "Refresh";
+    public bool AutoBoostNotify { get; set; } = true;
     public int LastRating { get; set; }
 }
 

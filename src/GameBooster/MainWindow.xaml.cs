@@ -88,6 +88,9 @@ public partial class MainWindow : Window
         StartupToggle.IsChecked = App.Settings.StartWithWindows;
         (L.En ? LangEn : LangFil).IsChecked = true;
         EdgeToggle.IsChecked = App.Settings.EdgePanel;
+        AutoBoostToggle.IsChecked = App.Settings.AutoBoost;
+        AutoNotifyToggle.IsChecked = App.Settings.AutoBoostNotify;
+        (App.Settings.AutoBoostLevel switch { "Medium" => AutoMedium, "High" => AutoHigh, _ => AutoRefresh }).IsChecked = true;
         (App.Settings.EdgeDock switch { "Left" => DockLeft, "Bottom" => DockBottom, _ => DockRight }).IsChecked = true;
         if (L.En) UiText.Translate(this);
         SetupTray();
@@ -141,6 +144,7 @@ public partial class MainWindow : Window
 
         HdrRam.Text = $"RAM {mem.UsedPercent:0}%  ·  {mem.AvailableBytes / 1073741824.0:0.0} GB " + L.P("libre", "free");
         HdrCpu.Text = $"CPU {_lastCpu:0}%";
+        CheckAutoBoost(mem);
         HdrHealth.Text = $"Health {score}";
         HdrHealth.Foreground = (Brush)FindResource(score >= 80 ? "Good" : score >= 55 ? "Warn" : "Bad");
 
@@ -150,7 +154,7 @@ public partial class MainWindow : Window
             DrawArc(mem.UsedPercent);
         }
 
-        if (Tabs.SelectedIndex == 1 && ++_tick % 2 == 0) RefreshAnalyzer();
+        if (Tabs.SelectedItem == AnalyzerTab && ++_tick % 2 == 0) RefreshAnalyzer();
         if (_session is not null) TickSession();
     }
 
@@ -319,7 +323,7 @@ public partial class MainWindow : Window
         RestoreBtn.IsEnabled = true;
         GaugeFreed.Text = "";
         BoostLog.Text = L.P($"{prefix}: {n} app ang na-unfreeze. Ibinalik ang power plan at services.", $"{prefix}: unfroze {n} apps. Power plan and services are back.");
-        if (Tabs.SelectedIndex == 1) RefreshAnalyzer();
+        if (Tabs.SelectedItem == AnalyzerTab) RefreshAnalyzer();
     }
 
     // ---------- games ----------
@@ -444,8 +448,9 @@ public partial class MainWindow : Window
     {
         if (!_ready || e.Source != Tabs) return;
         if (L.En) Dispatcher.BeginInvoke(() => UiText.Translate(this), System.Windows.Threading.DispatcherPriority.Loaded);
-        if (Tabs.SelectedIndex == 1) RefreshAnalyzer();
-        if (Tabs.SelectedIndex == 3 && !_storeLoaded) _ = LoadStoreAsync();
+        if (Tabs.SelectedItem == AnalyzerTab) RefreshAnalyzer();
+        if (Tabs.SelectedItem == SettingsTab && !_storeLoaded) _ = LoadStoreAsync();
+        if (Tabs.SelectedItem == MoveTab) RefreshMoveTab();
     }
 
     private async void RefreshAnalyzer()
@@ -655,7 +660,7 @@ public partial class MainWindow : Window
         var pick = new MenuItem { Header = L.P("Pumili ng sariling picture...", "Pick your own picture...") };
         pick.Click += (_, _) => PickWallpaper_Click(this, new RoutedEventArgs());
         var settings = new MenuItem { Header = L.P("Wallpaper settings (gawa natin, linaw, effects)", "Wallpaper settings (ours, opacity, effects)") };
-        settings.Click += (_, _) => Tabs.SelectedIndex = 3;
+        settings.Click += (_, _) => Tabs.SelectedItem = SettingsTab;
         var off = new MenuItem { Header = L.P("Alisin ang wallpaper", "Remove wallpaper"), IsEnabled = _wall.HasPictures };
         off.Click += (_, _) => ClearWallpaper_Click(this, new RoutedEventArgs());
         menu.Items.Add(next);
@@ -1147,6 +1152,7 @@ public partial class MainWindow : Window
         edge.DropDownItems.Add(Item(L.T("Ibaba (pahiga)"), () => DockBottom.IsChecked = true, App.Settings.EdgeDock == "Bottom"));
         set.DropDownItems.Add(edge);
 
+        set.DropDownItems.Add(Item("Auto Boost", () => AutoBoostToggle.IsChecked = !App.Settings.AutoBoost, App.Settings.AutoBoost));
         set.DropDownItems.Add(Item(L.T("Tunog kapag nagbubukas ng app"), () => SoundToggle.IsChecked = !App.Settings.Sounds, App.Settings.Sounds));
         set.DropDownItems.Add(Item(L.T("Animation kapag nagbubukas ng app"), () => LaunchAnimToggle.IsChecked = !App.Settings.LaunchAnimation, App.Settings.LaunchAnimation));
         set.DropDownItems.Add(Item("Dark mode", () => (App.Settings.DarkMode ? ThemeLight : ThemeDark).IsChecked = true, App.Settings.DarkMode));
@@ -1154,7 +1160,7 @@ public partial class MainWindow : Window
         set.DropDownItems.Add(Item(L.T("I-hide sa tray kapag na-minimize"), () => TrayMinToggle.IsChecked = !App.Settings.MinimizeToTray, App.Settings.MinimizeToTray));
         set.DropDownItems.Add(Item(L.P("Ang X ay papunta sa tray", "X sends to the tray"), () => TrayCloseToggle.IsChecked = !App.Settings.CloseToTray, App.Settings.CloseToTray));
         set.DropDownItems.Add(new Forms.ToolStripSeparator());
-        set.DropDownItems.Add(Item(L.P("Lahat ng settings...", "All settings..."), () => { ShowFromTray(); Tabs.SelectedIndex = 3; }));
+        set.DropDownItems.Add(Item(L.P("Lahat ng settings...", "All settings..."), () => { ShowFromTray(); Tabs.SelectedItem = SettingsTab; }));
         menu.Items.Add(set);
 
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -1220,10 +1226,210 @@ public partial class MainWindow : Window
         ApplyWallpaper();
         BuildStars();
         EdgeAppsChanged();
-        if (_storeLoaded) { _storeLoaded = false; if (Tabs.SelectedIndex == 3) _ = LoadStoreAsync(); }
+        if (_storeLoaded) { _storeLoaded = false; if (Tabs.SelectedItem == SettingsTab) _ = LoadStoreAsync(); }
         if (_turbo is not null) UiText.Translate(_turbo);
         Dispatcher.BeginInvoke(() => UiText.Translate(this), System.Windows.Threading.DispatcherPriority.Loaded);
         OnTick();
+    }
+
+    // ---------- Auto Boost ----------
+
+    private readonly AutoBoostPolicy _autoPolicy = new();
+    private bool _autoRunning;
+
+    private void CheckAutoBoost(MemorySnapshot mem)
+    {
+        if (!App.Settings.AutoBoost || _busy || _autoRunning || !_ready) return;
+        var reason = _autoPolicy.Check(mem.UsedPercent, mem.AvailableBytes, _lastCpu, DateTime.Now);
+        if (reason is not null) _ = AutoBoostAsync(reason);
+    }
+
+    private async Task AutoBoostAsync(string reason)
+    {
+        _autoRunning = true;
+        try
+        {
+            var game = _session is not null ? App.Settings.Games.FirstOrDefault(g => g.Name == _session.GameName)?.ProcessName : null;
+            BoostResult? r;
+            if (App.Settings.AutoBoostLevel is "Medium" or "High")
+                r = await RunBoostAsync(App.Settings.AutoBoostLevel == "High" ? BoostProfile.High : BoostProfile.Medium, game);
+            else
+                r = await Task.Run(() => App.Engine.Refresh(App.Settings, game));
+            if (r is null) return;
+            var msg = L.P($"{reason}. Na-free ang {r.FreedBytes / 1048576:N0} MB.", $"{reason}. Freed {r.FreedBytes / 1048576:N0} MB.");
+            BoostLog.Text = $"Auto Boost ({DateTime.Now:t}): {msg}";
+            if (App.Settings.AutoBoostNotify) _tray?.ShowTip("Auto Boost", msg);
+        }
+        catch { }
+        finally { _autoRunning = false; }
+    }
+
+    private void AutoBoost_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        App.Settings.AutoBoost = AutoBoostToggle.IsChecked == true;
+        App.Settings.AutoBoostNotify = AutoNotifyToggle.IsChecked == true;
+        App.Settings.AutoBoostLevel = AutoHigh.IsChecked == true ? "High" : AutoMedium.IsChecked == true ? "Medium" : "Refresh";
+        App.SaveSettings();
+    }
+
+    // ---------- Move C: to another drive ----------
+
+    private string? _moveFolder;
+    private CancellationTokenSource? _moveCts;
+    private int _measureId;
+
+    private void RefreshMoveTab()
+    {
+        MoveGameButtons.Children.Clear();
+        foreach (var g in App.Settings.Games)
+        {
+            var dir = System.IO.Path.GetDirectoryName(g.ExePath);
+            if (dir is null || !dir.StartsWith("C:", StringComparison.OrdinalIgnoreCase)) continue;
+            var b = new Button { Style = (Style)FindResource("Btn"), Content = g.Name, ToolTip = L.P("Pumili ng folder simula sa folder ng larong ito", "Pick a folder starting from this game's folder") };
+            b.Click += (_, _) => PickMoveFolder(dir);
+            MoveGameButtons.Children.Add(b);
+        }
+        RefreshMovedList();
+    }
+
+    private void MovePick_Click(object sender, RoutedEventArgs e) => PickMoveFolder(null);
+
+    private void PickMoveFolder(string? start)
+    {
+        var dlg = new OpenFolderDialog { Title = L.P("Piliin ang folder ng laro o app (ang buong folder nito)", "Pick the game's or app's folder (its whole folder)") };
+        if (start is not null && Directory.Exists(start)) dlg.InitialDirectory = start;
+        if (dlg.ShowDialog(this) != true) return;
+        _ = SelectMoveFolder(dlg.FolderName);
+    }
+
+    private async Task SelectMoveFolder(string folder)
+    {
+        _moveFolder = folder.TrimEnd('\\');
+        MoveSource.Text = _moveFolder;
+        MoveGo.IsEnabled = false;
+        MoveDrive.Items.Clear();
+        foreach (var d in AppMover.TargetDrives(_moveFolder))
+            MoveDrive.Items.Add(new ComboBoxItem
+            {
+                Content = $"{d.Name}  {(string.IsNullOrWhiteSpace(d.VolumeLabel) ? "" : d.VolumeLabel + "  ")}" + L.P($"({AppMover.Gb(d.AvailableFreeSpace)} libre)", $"({AppMover.Gb(d.AvailableFreeSpace)} free)"),
+                Tag = d,
+            });
+        if (MoveDrive.Items.Count > 0) MoveDrive.SelectedIndex = 0;
+
+        var why = MoveRules.WhyNot(_moveFolder, Environment.GetFolderPath(Environment.SpecialFolder.Windows), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        if (why is not null) { MoveSize.Text = why; return; }
+        if (MoveDrive.Items.Count == 0) { MoveSize.Text = L.P("Walang ibang drive na mapaglilipatan (D:, E: ...).", "No other drive to move to (D:, E: ...)."); return; }
+
+        var id = ++_measureId;
+        MoveSize.Text = L.P("Kinukuwenta ang laki...", "Measuring size...");
+        var (bytes, files, links) = await Task.Run(() => AppMover.Measure(_moveFolder));
+        if (id != _measureId) return;
+        MoveSize.Text = L.P($"{AppMover.Gb(bytes)} · {files:N0} files", $"{AppMover.Gb(bytes)} · {files:N0} files")
+            + (links ? L.P("  ·  May link sa loob: hindi ligtas ilipat.", "  ·  Has a link inside: not safe to move.") : "");
+        MoveGo.IsEnabled = !links;
+    }
+
+    private async void MoveGo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_moveFolder is null || (MoveDrive.SelectedItem as ComboBoxItem)?.Tag is not DriveInfo drive) return;
+        if (AppMover.PreCheck(_moveFolder, drive) is { } why) { MoveStatus.Text = why; return; }
+        var ok = MessageBox.Show(this,
+            L.P($"Ililipat ang\n{_moveFolder}\npapunta sa\n{MoveRules.TargetFor(_moveFolder, drive.RootDirectory.FullName)}\n\nMay link na maiiwan sa dating lugar kaya gagana pa rin ang laro. Huwag patayin ang PC habang naglilipat. Ituloy?",
+                $"Move\n{_moveFolder}\nto\n{MoveRules.TargetFor(_moveFolder, drive.RootDirectory.FullName)}\n\nA link stays in the old place so the game keeps working. Don't turn off the PC while moving. Continue?"),
+            "Game Booster", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (ok != MessageBoxResult.Yes) return;
+        await RunMove(async (p, ct) =>
+        {
+            var item = await AppMover.MoveAsync(_moveFolder, drive, p, ct);
+            MoveStatus.Text = L.P($"Tapos! Nasa {item.Target} na. {AppMover.Gb(item.Bytes)} ang nabawas sa C:.", $"Done! Now on {item.Target}. Freed {AppMover.Gb(item.Bytes)} on C:.");
+            _moveFolder = null;
+            MoveSource.Text = L.T("Wala pang napiling folder.");
+            MoveSize.Text = "";
+            MoveGo.IsEnabled = false;
+        });
+    }
+
+    private async Task RunMove(Func<IProgress<MoveProgress>, CancellationToken, Task> work)
+    {
+        _moveCts = new CancellationTokenSource();
+        MoveGo.IsEnabled = false;
+        MoveCancel.Visibility = Visibility.Visible;
+        MoveBar.Visibility = Visibility.Visible;
+        MoveBar.Value = 0;
+        MovedItems.IsEnabled = false;
+        var progress = new Progress<MoveProgress>(p =>
+        {
+            MoveBar.Value = p.Total > 0 ? 1000.0 * p.Done / p.Total : 0;
+            MoveStatus.Text = L.P($"Kinokopya {AppMover.Gb(p.Done)} / {AppMover.Gb(p.Total)}: {p.File}", $"Copying {AppMover.Gb(p.Done)} / {AppMover.Gb(p.Total)}: {p.File}");
+        });
+        try
+        {
+            await work(progress, _moveCts.Token);
+            Sounds.Launch();
+        }
+        catch (OperationCanceledException)
+        {
+            MoveStatus.Text = L.P("Itinigil. Ibinalik sa dati ang lahat.", "Stopped. Everything was put back.");
+        }
+        catch (Exception ex)
+        {
+            MoveStatus.Text = L.P("Hindi natuloy (walang nasira, ibinalik sa dati): ", "Didn't finish (nothing broken, put back): ") + ex.Message;
+        }
+        finally
+        {
+            MoveCancel.Visibility = Visibility.Collapsed;
+            MoveBar.Visibility = Visibility.Collapsed;
+            MovedItems.IsEnabled = true;
+            MoveGo.IsEnabled = _moveFolder is not null;
+            RefreshMovedList();
+        }
+    }
+
+    private void MoveCancel_Click(object sender, RoutedEventArgs e) => _moveCts?.Cancel();
+
+    private void RefreshMovedList()
+    {
+        MovedItems.Children.Clear();
+        var list = AppMover.Cleaned().Items;
+        MovedEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var m in list)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            var back = new Button { Style = (Style)FindResource("Btn"), Content = L.P("Ibalik", "Move back"), Margin = new Thickness(8, 0, 0, 0) };
+            var open = new Button { Style = (Style)FindResource("Btn"), Content = L.P("Buksan", "Open"), Margin = new Thickness(8, 0, 0, 0) };
+            DockPanel.SetDock(back, Dock.Right);
+            DockPanel.SetDock(open, Dock.Right);
+            var item = m;
+            open.Click += (_, _) => { try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{item.Target}\"") { UseShellExecute = true })?.Dispose(); } catch { } };
+            back.Click += async (_, _) =>
+            {
+                var ok = MessageBox.Show(this, L.P($"Ibabalik ang {item.Original} sa dating drive. Ituloy?", $"Move {item.Original} back to its old drive. Continue?"),
+                    "Game Booster", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (ok != MessageBoxResult.Yes) return;
+                await RunMove(async (p, ct) =>
+                {
+                    await AppMover.MoveBackAsync(item, p, ct);
+                    MoveStatus.Text = L.P($"Naibalik na sa {item.Original}.", $"Moved back to {item.Original}.");
+                });
+            };
+            row.Children.Add(back);
+            row.Children.Add(open);
+            var linked = AppMover.IsLink(item.Original);
+            row.Children.Add(new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = item.Original, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock
+                    {
+                        Text = $"→ {item.Target}  ·  {AppMover.Gb(item.Bytes)}  ·  {item.MovedAt:d}" + (linked ? "" : L.P("  ·  WALANG LINK", "  ·  LINK MISSING")),
+                        Foreground = (Brush)FindResource(linked ? "Muted" : "Bad"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
+                    },
+                },
+            });
+            MovedItems.Children.Add(row);
+        }
     }
 
     private void Edge_Changed(object sender, RoutedEventArgs e)

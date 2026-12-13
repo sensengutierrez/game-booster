@@ -24,6 +24,12 @@ Kapag pinindot ang minimize o X, mapupunta ang app sa tray, malapit sa orasan, a
 ## Edge panel
 Manipis na handle sa gilid ng screen. I-hover o i-click para lumabas ang mga app. **+** para magdagdag, **✏** para i-edit (pangalan, kulay, ayos, ⚡ boost bago buksan, tanggalin). I-drag ang handle para ilipat. Sa Settings o sa tray menu, piliin kung Kanan, Kaliwa o Ibaba (landscape). May animation at tunog pagbukas ng app; puwedeng i-off.
 
+## Auto Boost
+Kapag ilang segundo nang mataas ang RAM (85% pataas o kulang sa 700 MB ang libre) o ang CPU, kusang nagre-refresh o nagbo-boost. May 5 minutong pahinga bago ulit. Settings > Auto Boost.
+
+## Ilipat (C: papunta sa ibang drive)
+Tab na **Ilipat**: piliin ang folder ng laro o app at ang drive. Kinokopya ito, sinusuri, tapos may link na naiiwan sa dating lugar (directory junction), kaya parehong path pa rin ang nakikita ng Windows at ng laro. May **Ibalik** para ibalik sa C:. Isara muna ang laro at launcher.
+
 ## Wika
 Filipino o English: Settings > Wika / Language, o sa tray menu > Settings.
 

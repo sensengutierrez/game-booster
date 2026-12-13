@@ -191,7 +191,7 @@
             </TabItem>
 
             <!-- ANALYZER -->
-            <TabItem Header="Analyzer">
+            <TabItem x:Name="AnalyzerTab" Header="Analyzer">
                 <Grid Margin="0,16,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -282,8 +282,40 @@
                 </Grid>
             </TabItem>
 
+            <!-- MOVE: C: to another drive -->
+            <TabItem x:Name="MoveTab" Header="Ilipat">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                        <TextBlock Text="Ilipat ang laro o app mula C: papunta sa ibang drive" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"
+                                   Text="Kinokopya ang folder sa ibang drive, sinisiguradong buo ang kopya, tapos nag-iiwan ng link sa dating lugar. Kaya gumagana pa rin ang laro, shortcut, launcher at saves na parang walang nagbago. Isara muna ang laro at launcher nito bago ilipat."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button Style="{StaticResource Btn}" Content="Pumili ng folder" Click="MovePick_Click"/>
+                            <WrapPanel x:Name="MoveGameButtons" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Border Background="{DynamicResource Panel}" CornerRadius="10" Padding="14,10" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="MoveSource" Text="Wala pang napiling folder." TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="MoveSize" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Text="Ilipat sa:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <ComboBox x:Name="MoveDrive" MinWidth="240"/>
+                                    <Button x:Name="MoveGo" Style="{StaticResource Btn}" Content="Ilipat" Margin="10,0,0,0" Click="MoveGo_Click" IsEnabled="False"/>
+                                    <Button x:Name="MoveCancel" Style="{StaticResource Btn}" Content="Itigil" Click="MoveCancel_Click" Visibility="Collapsed"/>
+                                </StackPanel>
+                                <ProgressBar x:Name="MoveBar" Height="8" Margin="0,10,0,0" Maximum="1000" Visibility="Collapsed"/>
+                                <TextBlock x:Name="MoveStatus" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource Muted}"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Mga nailipat na" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,0"/>
+                        <TextBlock x:Name="MovedEmpty" Text="Wala pa." Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
+                        <StackPanel x:Name="MovedItems" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- SETTINGS -->
-            <TabItem Header="Settings">
+            <TabItem x:Name="SettingsTab" Header="Settings">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,16,0,24" MaxWidth="720" HorizontalAlignment="Left">
                         <TextBlock Text="Whitelist" FontSize="16" FontWeight="SemiBold"/>
@@ -306,6 +338,16 @@
                         <CheckBox x:Name="SoundToggle" Content="Tunog kapag nagbubukas ng app" Margin="0,8,0,0" Checked="Fx_Changed" Unchecked="Fx_Changed"/>
                         <CheckBox x:Name="LaunchAnimToggle" Content="Animation kapag nagbubukas ng app" Margin="0,8,0,0" Checked="Fx_Changed" Unchecked="Fx_Changed"/>
                         <CheckBox x:Name="StartupToggle" Content="Kusang bumukas pag-start ng Windows (sa tray)" Margin="0,8,0,0" Checked="Fx_Changed" Unchecked="Fx_Changed"/>
+
+                        <TextBlock Text="Auto Boost" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0"/>
+                        <TextBlock Text="Binabantayan ang RAM at CPU. Kapag ilang segundo nang bumabagal, kusa itong mag-boost. Isang beses lang bawat 5 minuto." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
+                        <CheckBox x:Name="AutoBoostToggle" Content="Kusang mag-boost kapag bumabagal" Margin="0,8,0,0" Checked="AutoBoost_Changed" Unchecked="AutoBoost_Changed"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <RadioButton x:Name="AutoRefresh" Content="Refresh lang (linis RAM, walang fine-freeze)" GroupName="AutoLvl" Checked="AutoBoost_Changed"/>
+                            <RadioButton x:Name="AutoMedium" Content="Medium" GroupName="AutoLvl" Checked="AutoBoost_Changed"/>
+                            <RadioButton x:Name="AutoHigh" Content="High" GroupName="AutoLvl" Checked="AutoBoost_Changed"/>
+                        </StackPanel>
+                        <CheckBox x:Name="AutoNotifyToggle" Content="Ipakita ang abiso kapag nag-Auto Boost" Margin="0,8,0,0" Checked="AutoBoost_Changed" Unchecked="AutoBoost_Changed"/>
 
                         <TextBlock Text="Wika / Language" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

@@ -116,6 +116,22 @@ public sealed class BoostEngine
         return new BoostResult(profile, freed, trimmed, frozen, purged, powerSwitched, paused, notes);
     }
 
+    /// <summary>
+    /// Light clean-up for Auto Boost: trims the RAM of background apps and clears standby RAM (admin).
+    /// Nothing is frozen or closed, so it is safe to run on its own.
+    /// </summary>
+    public BoostResult Refresh(AppSettings settings, string? gameProcessName)
+    {
+        var before = SystemMonitor.GetMemory().AvailableBytes;
+        var procs = _monitor.GetProcesses();
+        var classifier = MakeClassifier(settings, gameProcessName);
+        int trimmed = BoostPlan.TrimTargets(procs, classifier).Count(p => ProcessControl.TrimMemory(p.Pid));
+        var purged = Admin.IsAdmin() && MemoryCleaner.PurgeStandbyList();
+        Thread.Sleep(500);
+        var freed = Math.Max(0, SystemMonitor.GetMemory().AvailableBytes - before);
+        return new BoostResult(BoostProfile.Medium, freed, trimmed, 0, purged, false, 0, Array.Empty<string>());
+    }
+
     /// <summary>Raises the game's priority. Returns how many game processes were set.</summary>
     public static int ApplyGamePriority(string gameProcessName, GamePriority priority)
     {
