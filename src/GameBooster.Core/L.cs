@@ -94,6 +94,7 @@ public static class L
         ["Pinakamalaking file"] = "Biggest files",
         ["⬆ Taas"] = "⬆ Up",
         ["Gamitin ang buong folder"] = "Use the whole folder",
+        ["I-uninstall at burahin pati ang mga natirang file"] = "Uninstall and delete the leftover files too",
         ["Wika / Language"] = "Language / Wika",
         ["Edge panel (sa gilid ng screen)"] = "Edge panel (on the screen edge)",
         ["Ipakita ang edge panel"] = "Show the edge panel",

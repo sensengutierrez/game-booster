@@ -202,6 +202,14 @@ public static class AppMover
         Save(list);
     }
 
+    /// <summary>Drops records of folders that were deleted.</summary>
+    public static void Forget(IEnumerable<string> deleted)
+    {
+        var gone = deleted.ToList();
+        var list = Load();
+        if (list.Items.RemoveAll(i => gone.Any(g => MoveRules.IsInside(i.Original, g) || MoveRules.IsInside(i.Target, g))) > 0) Save(list);
+    }
+
     /// <summary>Drops records whose link is gone (for example the user moved it back by hand).</summary>
     public static MovedList Cleaned()
     {

@@ -30,7 +30,7 @@ public static class AppCatalog
             {
                 // Same name: keep the first, but borrow what it is missing.
                 var old = result[i];
-                result[i] = old with { Exe = old.Exe ?? a.Exe, Folder = old.Folder ?? a.Folder };
+                result[i] = old with { Exe = old.Exe ?? a.Exe, Folder = old.Folder ?? a.Folder, Uninstall = old.Uninstall ?? a.Uninstall, Publisher = old.Publisher ?? a.Publisher };
                 if (a.Exe is not null) exes.Add(a.Exe);
                 continue;
             }
@@ -42,9 +42,8 @@ public static class AppCatalog
 
     private static void FillFolder(List<InstalledApp> list, InstalledApp a)
     {
-        if (a.Folder is null) return;
         var i = list.FindIndex(x => string.Equals(x.Exe, a.Exe, StringComparison.OrdinalIgnoreCase));
-        if (i >= 0 && list[i].Folder is null) list[i] = list[i] with { Folder = a.Folder };
+        if (i >= 0) list[i] = list[i] with { Folder = list[i].Folder ?? a.Folder, Uninstall = list[i].Uninstall ?? a.Uninstall, Publisher = list[i].Publisher ?? a.Publisher };
     }
 
     // ---------- Steam ----------
@@ -115,7 +114,8 @@ public static class AppCatalog
                     if (loc is not null && loc.Length <= 3) loc = null;
                     exe ??= loc is not null ? GuessExe(loc, name) : null;
                     if (exe is null && loc is null) continue;
-                    item = new InstalledApp(name, exe, loc, InstalledSource);
+                    item = new InstalledApp(name, exe, loc, InstalledSource,
+                        Uninstall: (k.GetValue("UninstallString") as string)?.Trim(), Publisher: (k.GetValue("Publisher") as string)?.Trim());
                 }
                 catch { }
                 if (item is not null) yield return item;

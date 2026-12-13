@@ -1330,6 +1330,27 @@ public partial class MainWindow : Window
         RefreshMovedList();
     }
 
+    private void FullDelete_Click(object sender, RoutedEventArgs e)
+    {
+        var (app, browse) = PickInstalled(L.P("Full delete: piliin ang app o laro", "Full delete: pick the app or game"), AppPicker.Mode.Uninstall);
+        if (app is null && browse)
+        {
+            var dlg = new OpenFolderDialog { Title = L.P("Piliin ang folder na buburahin", "Pick the folder to delete") };
+            if (dlg.ShowDialog(this) != true) return;
+            var f = dlg.FolderName.TrimEnd('\\');
+            app = new InstalledApp(System.IO.Path.GetFileName(f), null, f, "Folder");
+        }
+        if (app is null) return;
+        var w = new FullDeleteWindow(this, app);
+        w.ShowDialog();
+        if (w.Deleted)
+        {
+            RefreshGames();
+            EdgeAppsChanged();
+            RefreshMoveTab();
+        }
+    }
+
     private void MovePick_Click(object sender, RoutedEventArgs e)
     {
         var (app, browse) = PickInstalled(L.P("Piliin ang ililipat", "Pick what to move"), AppPicker.Mode.Folder);

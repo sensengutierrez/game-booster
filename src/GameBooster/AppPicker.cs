@@ -13,7 +13,7 @@ namespace GameBooster;
 /// </summary>
 public sealed class AppPicker : Window
 {
-    public enum Mode { App, Folder }
+    public enum Mode { App, Folder, Uninstall }
 
     private static Task<List<InstalledApp>>? _cache;
     private readonly Mode _mode;
@@ -48,6 +48,8 @@ public sealed class AppPicker : Window
         {
             Text = mode == Mode.Folder
                 ? L.P("Mga laro at app na nasa C:. Piliin ang ililipat.", "Games and apps on C:. Pick the one to move.")
+                : mode == Mode.Uninstall
+                ? L.P("Piliin ang app o laro na tuluyang buburahin (uninstall + mga natirang file).", "Pick the app or game to fully delete (uninstall + leftover files).")
                 : L.P("Lahat ng naka-install na app at laro, pati Steam. I-type ang pangalan para hanapin.", "Every installed app and game, Steam included. Type a name to search."),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 8),
         }.WithMuted());
@@ -58,7 +60,7 @@ public sealed class AppPicker : Window
 
         var footer = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
         DockPanel.SetDock(footer, Dock.Bottom);
-        var browse = new Button { Style = (Style)FindResource("Btn"), Content = mode == Mode.Folder ? L.P("Pumili ng ibang folder...", "Pick another folder...") : L.P("Hanapin ang .exe...", "Browse for .exe...") };
+        var browse = new Button { Style = (Style)FindResource("Btn"), Content = mode != Mode.App ? L.P("Pumili ng ibang folder...", "Pick another folder...") : L.P("Hanapin ang .exe...", "Browse for .exe...") };
         browse.Click += (_, _) => { Browse = true; DialogResult = true; };
         DockPanel.SetDock(browse, Dock.Left);
         footer.Children.Add(browse);
@@ -105,6 +107,8 @@ public sealed class AppPicker : Window
             _all = _all.Where(a => a.Folder is not null && a.Folder.StartsWith("C:", StringComparison.OrdinalIgnoreCase)
                                    && !AppMover.IsLink(a.Folder)
                                    && MoveRules.WhyNot(a.Folder, Environment.GetFolderPath(Environment.SpecialFolder.Windows), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) is null).ToList();
+        else if (_mode == Mode.Uninstall)
+            _all = _all.Where(a => a.Uninstall is not null || a.SteamAppId is not null || a.Folder is not null).ToList();
         else
             _all = _all.Where(a => a.Exe is not null).ToList();
         Filter();
@@ -150,7 +154,7 @@ public sealed class AppPicker : Window
 
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = a.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = (_mode == Mode.Folder ? a.Folder : a.Exe) ?? "", FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis }.WithMuted());
+        text.Children.Add(new TextBlock { Text = (_mode == Mode.App ? a.Exe : a.Folder ?? a.Exe) ?? "", FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis }.WithMuted());
         grid.Children.Add(text);
         return new ListBoxItem { Content = grid, Tag = a, Padding = new Thickness(6, 5, 6, 5) };
     }

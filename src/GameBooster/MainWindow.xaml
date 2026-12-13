@@ -291,6 +291,7 @@
                                    Text="Kinokopya ang folder sa ibang drive, sinisiguradong buo ang kopya, tapos nag-iiwan ng link sa dating lugar. Kaya gumagana pa rin ang laro, shortcut, launcher at saves na parang walang nagbago. Isara muna ang laro at launcher nito bago ilipat."/>
                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                             <Button Style="{StaticResource Btn}" Content="Pumili ng folder" Click="MovePick_Click"/>
+                            <Button Style="{StaticResource Btn}" Content="🗑 Full delete" Click="FullDelete_Click" ToolTip="I-uninstall at burahin pati ang mga natirang file"/>
                             <WrapPanel x:Name="MoveGameButtons" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Border Background="{DynamicResource Panel}" CornerRadius="10" Padding="14,10" Margin="0,12,0,0">

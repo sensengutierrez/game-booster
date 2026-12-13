@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace GameBooster.Core;
 
 /// <summary>An installed app or game found on the PC.</summary>
-public sealed record InstalledApp(string Name, string? Exe, string? Folder, string Source, string? SteamAppId = null);
+public sealed record InstalledApp(string Name, string? Exe, string? Folder, string Source, string? SteamAppId = null,
+    string? Uninstall = null, string? Publisher = null);
 
 /// <summary>Text parsing and exe-guessing used to find installed apps. Pure, so it can be tested.</summary>
 public static class AppDiscovery

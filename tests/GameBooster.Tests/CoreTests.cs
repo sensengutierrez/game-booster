@@ -218,3 +218,27 @@ public class InstallRootTests
     [InlineData(@"C:\Games\Foo", @"C:\Games\Foo")]
     public void Finds_whole_game_folder(string from, string root) => Assert.Equal(root, R(from));
 }
+
+public class LeftoverTests
+{
+    [Fact]
+    public void Names_skip_generic_words()
+    {
+        var n = GameBooster.Core.Leftovers.Names("Foo App 2.1.0", "FooApp");
+        Assert.Contains("Foo App 2.1.0", n);
+        Assert.Contains("FooApp", n);
+        Assert.Contains("Foo App", n);
+        Assert.Empty(GameBooster.Core.Leftovers.Names("Steam", "Common"));
+    }
+
+    [Fact]
+    public void Candidates_cover_appdata_and_mark_saves()
+    {
+        var c = GameBooster.Core.Leftovers.Candidates("MIR4", "MIR4", "Wemade Co., Ltd.",
+            @"C:\U\AppData\Roaming", @"C:\U\AppData\Local", @"C:\U\AppData\LocalLow", @"C:\ProgramData", @"C:\U\Documents", @"C:\U\Saved Games");
+        Assert.Contains(c, x => x.Path == @"C:\U\AppData\Local\MIR4" && !x.IsSave);
+        Assert.Contains(c, x => x.Path == @"C:\U\Documents\My Games\MIR4" && x.IsSave);
+        Assert.Contains(c, x => x.Path.StartsWith(@"C:\U\AppData\LocalLow\Wemade"));
+        Assert.DoesNotContain(c, x => x.Path == @"C:\U\AppData\Local");
+    }
+}
