@@ -156,10 +156,10 @@ public static class OrphanScan
         return i > 0 ? cmd[..(i + 4)] : null;
     }
 
-    /// <summary>Deletes for good. Returns the ones that failed with why.</summary>
-    public static List<string> Delete(IEnumerable<Orphan> items)
+    /// <summary>Deletes for good. Returns the ones that failed, by location, with why and what to do.</summary>
+    public static Dictionary<string, string> Delete(IEnumerable<Orphan> items)
     {
-        var errors = new List<string>();
+        var errors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var o in items)
         {
             try
@@ -179,7 +179,9 @@ public static class OrphanScan
                         break;
                 }
             }
-            catch (Exception ex) { errors.Add($"{o.Name}: {ex.Message}"); }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+            catch (Exception ex) { errors[o.Location] = ErrorText.Explain(ex, o.Name); }
         }
         return errors;
     }

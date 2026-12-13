@@ -235,7 +235,7 @@ public sealed class FullDeleteWindow : Window
                     else DiskScanner.ToRecycleBin(path, true);
                     freed += bytes;
                 }
-                catch (Exception ex) { errors.Add($"{path}: {ex.Message}"); }
+                catch (Exception ex) { errors.Add(ErrorText.Explain(ex, path)); }
             }
         });
 

@@ -70,13 +70,37 @@ public partial class App : Application
         base.OnStartup(e);
         ThemeManager.Apply(Settings.DarkMode, Settings.Wallpapers.Count > 0, Settings.PanelOpacity);
         if (Settings.StartWithWindows) Services.Startup.Set(true); // keep the path right if the exe moved
+        if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase))
+        {
+            // Started with Windows: stay out of the way while Windows and the other startup apps load.
+            // Low priority, and nothing is loaded until the delay is over.
+            StartHidden = true;
+            try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; } catch { }
+            var wait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Clamp(Settings.StartupDelaySeconds, 0, 600)) };
+            wait.Tick += (_, _) =>
+            {
+                wait.Stop();
+                var hidden = new MainWindow();
+                MainWindow = hidden;
+                new System.Windows.Interop.WindowInteropHelper(hidden).EnsureHandle(); // runs in the tray, hotkey works
+                var normal = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+                normal.Tick += (_, _) =>
+                {
+                    normal.Stop();
+                    try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal; } catch { }
+                };
+                normal.Start();
+            };
+            wait.Start();
+            return;
+        }
         var main = new MainWindow();
         MainWindow = main;
-        if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase))
-            new System.Windows.Interop.WindowInteropHelper(main).EnsureHandle(); // runs in the tray, hotkey works
-        else
-            main.Show();
+        main.Show();
     }
+
+    /// <summary>Started with Windows, in the tray: heavy things (wallpaper pictures) load on first open.</summary>
+    public static bool StartHidden { get; private set; }
 
     private void OnCrash(object sender, DispatcherUnhandledExceptionEventArgs e)
     {

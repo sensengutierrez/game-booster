@@ -14,6 +14,7 @@ public sealed class OrphansWindow : Window
     private readonly Button _scan, _delete;
     private readonly CheckBox _all;
     private readonly Dictionary<CheckBox, Orphan> _checks = new();
+    private Dictionary<string, string> _failed = new(StringComparer.OrdinalIgnoreCase);
 
     public OrphansWindow(Window owner)
     {
@@ -102,7 +103,9 @@ public sealed class OrphansWindow : Window
             };
             var size = o.Kind == OrphanKind.Registry ? "" : o.Bytes < 1024 * 1024 ? $"{Math.Max(1, (o.Bytes + 1023) / 1024):N0} KB" : AppMover.Gb(o.Bytes);
             var row = Row(cb, (o.Kind == OrphanKind.Shortcut ? "🔗 " : o.Kind == OrphanKind.Registry ? "🧾 " : "📁 ") + o.Name,
-                o.Modified?.ToString("g") ?? "", type, size, o.Location, tip: o.Why + (locked ? L.P("\nKailangan ng Run as Admin.", "\nNeeds Run as Admin.") : ""));
+                o.Modified?.ToString("g") ?? "", type, size, _failed.TryGetValue(o.Location, out var why) ? "⚠ " + why : o.Location,
+                tip: o.Location + "\n" + o.Why + (locked ? L.P("\nKailangan ng Run as Admin.", "\nNeeds Run as Admin.") : ""));
+            if (_failed.ContainsKey(o.Location)) { row.Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0x4D, 0x6D)); cb.IsChecked = false; }
             if (locked) row.Opacity = 0.5;
             _checks[cb] = o;
             _rows.Children.Add(row);
@@ -131,6 +134,7 @@ public sealed class OrphansWindow : Window
                 "Game Booster", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _scan.IsEnabled = _delete.IsEnabled = false;
         var errors = await Task.Run(() => OrphanScan.Delete(sel));
+        _failed = errors;
         AppPicker.Forget();
         // Taskbar pins refresh when Explorer restarts.
         if (sel.Any(o => o.Location.StartsWith(ShortcutCheck.TaskbarDir, StringComparison.OrdinalIgnoreCase)))
@@ -138,6 +142,6 @@ public sealed class OrphansWindow : Window
         await ScanAsync();
         _status.Text = errors.Count == 0
             ? L.P($"Nabura ang {sel.Count}. Kung may blangkong icon pa sa taskbar: right-click > Unpin from taskbar.", $"Deleted {sel.Count}. If a blank taskbar icon is still there: right-click > Unpin from taskbar.")
-            : L.P("May hindi nabura:\n", "Some couldn't be deleted:\n") + string.Join("\n", errors.Take(4));
+            : L.P($"{errors.Count} ang hindi nabura. Nakapula sila sa listahan at nakasulat kung bakit at ano ang gagawin.", $"{errors.Count} couldn't be deleted. They're marked red in the list with why and what to do.");
     }
 }

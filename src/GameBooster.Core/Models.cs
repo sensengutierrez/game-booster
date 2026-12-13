@@ -114,6 +114,8 @@ public sealed class AppSettings
     public bool AutoBoostNotify { get; set; } = true;
     /// <summary>Dim the screen and show a clock when nobody uses the PC.</summary>
     public bool IdleScreen { get; set; } = true;
+    /// <summary>When started with Windows, wait this long before loading (seconds).</summary>
+    public int StartupDelaySeconds { get; set; } = 45;
     public int IdleMinutes { get; set; } = 3;
     /// <summary>Laptop backlight while dimmed, in percent.</summary>
     public int IdleBrightness { get; set; } = 10;

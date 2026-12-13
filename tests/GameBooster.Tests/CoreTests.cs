@@ -286,3 +286,20 @@ public class RepairAdviceTests
         Assert.Null(GameBooster.Core.RepairAdvice.NewerVersionedTarget(@"C:\X\foo.exe", Array.Empty<string>()));
     }
 }
+
+public class StartupRuleTests
+{
+    [Fact]
+    public void Reads_and_writes_task_manager_switch()
+    {
+        Assert.True(GameBooster.Core.StartupRules.IsEnabled(null));
+        Assert.True(GameBooster.Core.StartupRules.IsEnabled(new byte[] { 2, 0, 0, 0 }));
+        Assert.False(GameBooster.Core.StartupRules.IsEnabled(new byte[] { 3, 0, 0, 0 }));
+        var off = GameBooster.Core.StartupRules.Make(false, DateTime.UtcNow);
+        Assert.Equal(12, off.Length);
+        Assert.False(GameBooster.Core.StartupRules.IsEnabled(off));
+        Assert.True(GameBooster.Core.StartupRules.IsEnabled(GameBooster.Core.StartupRules.Make(true, DateTime.UtcNow)));
+        Assert.Equal(@"C:\A B\app.exe", GameBooster.Core.StartupRules.ExeOf("\"C:\\A B\\app.exe\" --tray"));
+        Assert.Equal(@"C:\x\y.exe", GameBooster.Core.StartupRules.ExeOf(@"C:\x\y.exe /min"));
+    }
+}

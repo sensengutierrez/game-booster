@@ -78,7 +78,14 @@ public partial class MainWindow : Window
         _wall = new WallpaperController(WallA, WallB, WallDim, Electric);
         PanelSlider.Value = App.Settings.PanelOpacity;
         PanelSliderText.Text = $"{App.Settings.PanelOpacity}%";
-        ApplyWallpaper();
+        if (App.StartHidden)
+        {
+            // Started with Windows: load the pictures only when the window is first opened.
+            DependencyPropertyChangedEventHandler? first = null;
+            first = (_, _) => { if (!IsVisible) return; IsVisibleChanged -= first; ApplyWallpaper(); };
+            IsVisibleChanged += first;
+        }
+        else ApplyWallpaper();
         SetSideExpanded(App.Settings.SideExpanded);
         BuildStars();
         UpdInfo.Text = L.P($"Version {Updater.Current}. Kinukuha ang update mula sa {Updater.RepoUrl}/releases", $"Version {Updater.Current}. Updates come from {Updater.RepoUrl}/releases");
@@ -1672,6 +1679,12 @@ public partial class MainWindow : Window
         _runDism = Add(L.P("Ayusin ang Windows image (DISM)", "Repair Windows image (DISM)"),
             L.P("Kapag hindi naayos ng SFC. Kailangan ng internet. Patakbuhin ulit ang SFC pagkatapos.", "When SFC can't fix it. Needs internet. Run SFC again after."),
             true, async (log, pct, ct, output) => RepairAdvice.ForDism(output(), await Repair.DismAsync(log, pct, ct)));
+        var startupBtn = new Button { Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6),
+            Content = new StackPanel { Children = {
+                new TextBlock { Text = L.P("Startup apps (pabilisin ang pagbukas ng PC)", "Startup apps (faster PC startup)"), FontWeight = FontWeights.SemiBold },
+                new TextBlock { Text = L.P("I-off ang mga app na hindi kailangang bumukas agad pag-start ng Windows.", "Turn off apps that don't need to open when Windows starts."), FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted") } } } };
+        startupBtn.Click += (_, _) => new StartupWindow(this).ShowDialog();
+        RepairButtons.Children.Add(startupBtn);
         Add(L.P("Suriin ang drivers", "Check drivers"),
             L.P("Hinahanap ang device na may error, sira o kulang na driver.", "Finds devices with errors and broken or missing drivers."),
             false, async (log, _, _, _) => DriverAdvice(await Task.Run(DriverCheck.Run), log));
