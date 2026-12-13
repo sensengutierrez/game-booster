@@ -216,6 +216,8 @@ public class InstallRootTests
     [InlineData(@"C:\Program Files\App\bin", @"C:\Program Files\App")]
     [InlineData(@"C:\Program Files\bin", @"C:\Program Files\bin")]
     [InlineData(@"C:\Games\Foo", @"C:\Games\Foo")]
+    [InlineData(@"C:\Wemade\Mir4Global\Mir4Launcher", @"C:\Wemade\Mir4Global")]
+    [InlineData(@"C:\Wemade\Mir4Global", @"C:\Wemade\Mir4Global")]
     public void Finds_whole_game_folder(string from, string root) => Assert.Equal(root, R(from));
 }
 

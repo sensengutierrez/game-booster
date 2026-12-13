@@ -91,8 +91,9 @@ public static class AppDiscovery
         string Name(string p) => p[(p.LastIndexOf('\\') + 1)..];
         bool IsContainer(string? p) => p is null || p.Length <= 3 || Containers.Contains(Name(p).ToLowerInvariant());
 
-        // Up past Binaries\Win64 and the like.
-        while (SubFolders.Contains(Name(f)) && !IsContainer(Parent(f))) f = Parent(f)!;
+        // Up past Binaries\Win64 and the like, and past a "...Launcher" folder (C:\Wemade\Mir4Global\Mir4Launcher).
+        while ((SubFolders.Contains(Name(f)) || Name(f).EndsWith("launcher", StringComparison.OrdinalIgnoreCase)) && !IsContainer(Parent(f)))
+            f = Parent(f)!;
         // Unreal: <Root>\<Project>\Binaries + <Root>\Engine. The game is <Root>.
         var up = Parent(f);
         if (!IsContainer(up) && dirExists(up + "\\Engine") && !string.Equals(Name(f), "Engine", StringComparison.OrdinalIgnoreCase))

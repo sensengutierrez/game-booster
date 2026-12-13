@@ -118,7 +118,11 @@ public static class AppMover
                 $"Not enough space on {target.Name}: needs {Gb(bytes + (1L << 30))}, has {Gb(target.AvailableFreeSpace)}."));
 
         var dest = MoveRules.TargetFor(folder, target.RootDirectory.FullName);
-        if (Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any())
+        if (Leftover(folder, target) is { } left && left.bytes < 0)
+            throw new InvalidOperationException(L.P($"Ginagamit ang {dest} ng isa pang nailipat na folder.", $"{dest} is used by another moved folder."));
+        if (Directory.Exists(dest) && !Directory.EnumerateFiles(dest, "*", SearchOption.AllDirectories).Any())
+            TryDelete(dest); // only empty folders left from an earlier try
+        if (Directory.Exists(dest) && Directory.EnumerateFiles(dest, "*", SearchOption.AllDirectories).Any())
             throw new InvalidOperationException(L.P($"May laman na ang {dest}. Ilipat o burahin muna iyon.", $"{dest} is not empty. Move or delete it first."));
 
         // Renaming fails if any file inside is open, which proves the game is really closed.
@@ -142,6 +146,7 @@ public static class AppMover
         {
             // Put it all back.
             TryDelete(dest);
+            CleanEmptyParents(dest);
             if (IsLink(folder)) Directory.Delete(folder);
             if (!Directory.Exists(folder)) Directory.Move(parked, folder);
             throw;
@@ -195,11 +200,51 @@ public static class AppMover
             MakeJunction(m.Original, m.Target); // keep the game working from the other drive
             throw;
         }
-        await Task.Run(() => TryDelete(m.Target));
+        await Task.Run(() => { TryDelete(m.Target); CleanEmptyParents(m.Target); });
 
         var list = Load();
         list.Items.RemoveAll(i => string.Equals(i.Original, m.Original, StringComparison.OrdinalIgnoreCase));
         Save(list);
+    }
+
+    /// <summary>
+    /// A copy left on the target drive by an earlier try (for example a move that was stopped, or
+    /// an older version that moved only part of the game). Returns null when there is none,
+    /// bytes = -1 when it belongs to a folder that is still moved (never offered for delete).
+    /// </summary>
+    public static (string path, long bytes)? Leftover(string folder, DriveInfo target)
+    {
+        var dest = MoveRules.TargetFor(folder.TrimEnd('\\'), target.RootDirectory.FullName);
+        if (!Directory.Exists(dest)) return null;
+        if (Load().Items.Any(i => MoveRules.IsInside(i.Target, dest) || MoveRules.IsInside(dest, i.Target))) return (dest, -1);
+        if (!Directory.EnumerateFiles(dest, "*", SearchOption.AllDirectories).Any()) return null;
+        return (dest, Measure(dest).bytes);
+    }
+
+    /// <summary>Deletes a leftover copy inside "GameBooster Moved" (and nothing outside it).</summary>
+    public static void ClearLeftover(string path)
+    {
+        if (!path.Contains("\\GameBooster Moved\\", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Not a Game Booster folder.");
+        if (Load().Items.Any(i => MoveRules.IsInside(i.Target, path) || MoveRules.IsInside(path, i.Target))) throw new InvalidOperationException("Still in use by a moved folder.");
+        TryDelete(path);
+        CleanEmptyParents(path);
+    }
+
+    /// <summary>Removes folders left empty above a path, up to "GameBooster Moved".</summary>
+    private static void CleanEmptyParents(string path)
+    {
+        var d = Path.GetDirectoryName(path.TrimEnd('\\'));
+        while (d is not null && d.Contains("\\GameBooster Moved", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                if (Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+                else if (Directory.Exists(d)) break;
+            }
+            catch { break; }
+            if (d.EndsWith("\\GameBooster Moved", StringComparison.OrdinalIgnoreCase)) break;
+            d = Path.GetDirectoryName(d);
+        }
     }
 
     /// <summary>Drops records of folders that were deleted.</summary>

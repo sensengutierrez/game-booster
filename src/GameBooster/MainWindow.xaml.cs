@@ -1402,6 +1402,15 @@ public partial class MainWindow : Window
     {
         if (_moveFolder is null || (MoveDrive.SelectedItem as ComboBoxItem)?.Tag is not DriveInfo drive) return;
         if (AppMover.PreCheck(_moveFolder, drive) is { } why) { MoveStatus.Text = why; return; }
+        if (AppMover.Leftover(_moveFolder, drive) is { bytes: > 0 } left)
+        {
+            if (MessageBox.Show(this,
+                    L.P($"May naiwang kopya mula sa naunang subok:\n{left.path}\n({AppMover.Gb(left.bytes)})\n\nHindi ito ginagamit ng laro. Burahin ito para makapagsimula ulit?",
+                        $"A copy is left over from an earlier try:\n{left.path}\n({AppMover.Gb(left.bytes)})\n\nThe game doesn't use it. Delete it to start fresh?"),
+                    "Game Booster", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            try { await Task.Run(() => AppMover.ClearLeftover(left.path)); }
+            catch (Exception ex) { MoveStatus.Text = ex.Message; return; }
+        }
         var ok = MessageBox.Show(this,
             L.P($"Ililipat ang\n{_moveFolder}\npapunta sa\n{MoveRules.TargetFor(_moveFolder, drive.RootDirectory.FullName)}\n\nMay link na maiiwan sa dating lugar kaya gagana pa rin ang laro. Huwag patayin ang PC habang naglilipat. Ituloy?",
                 $"Move\n{_moveFolder}\nto\n{MoveRules.TargetFor(_moveFolder, drive.RootDirectory.FullName)}\n\nA link stays in the old place so the game keeps working. Don't turn off the PC while moving. Continue?"),
@@ -1466,6 +1475,9 @@ public partial class MainWindow : Window
             var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
             var back = new Button { Style = (Style)FindResource("Btn"), Content = L.P("Ibalik", "Move back"), Margin = new Thickness(8, 0, 0, 0) };
             var open = new Button { Style = (Style)FindResource("Btn"), Content = L.P("Buksan", "Open"), Margin = new Thickness(8, 0, 0, 0) };
+            var del = new Button { Style = (Style)FindResource("Btn"), Content = L.P("🗑 Burahin", "🗑 Delete"), Margin = new Thickness(8, 0, 0, 0),
+                ToolTip = L.P("Burahin ang folder sa dalawang drive (pati ang link)", "Delete the folder on both drives (and the link)") };
+            DockPanel.SetDock(del, Dock.Right);
             DockPanel.SetDock(back, Dock.Right);
             DockPanel.SetDock(open, Dock.Right);
             var item = m;
@@ -1481,6 +1493,14 @@ public partial class MainWindow : Window
                     MoveStatus.Text = L.P($"Naibalik na sa {item.Original}.", $"Moved back to {item.Original}.");
                 });
             };
+            del.Click += (_, _) =>
+            {
+                var w = new FullDeleteWindow(this, new InstalledApp(System.IO.Path.GetFileName(item.Original), null, item.Original, "Folder"));
+                w.ShowDialog();
+                if (w.Deleted) { RefreshGames(); EdgeAppsChanged(); }
+                RefreshMovedList();
+            };
+            row.Children.Add(del);
             row.Children.Add(back);
             row.Children.Add(open);
             var linked = AppMover.IsLink(item.Original);
