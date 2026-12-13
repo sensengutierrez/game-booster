@@ -337,6 +337,8 @@
                                 <Button x:Name="JunkScanBtn" Style="{StaticResource Btn}" Content="Hanapin ang junk" Click="JunkScan_Click"/>
                                 <Button x:Name="JunkCleanBtn" Style="{StaticResource Btn}" Content="Linisin ang napili" Click="JunkClean_Click" IsEnabled="False"/>
                             </StackPanel>
+                            <Button Style="{StaticResource Btn}" Content="🔗 Natira ng mga nabura nang apps" HorizontalAlignment="Left" Margin="0,8,0,0" Click="Orphans_Click"
+                                    ToolTip="Sirang shortcut, lumang entry at naiwang folder ng mga app na wala na"/>
                             <TextBlock x:Name="JunkStatus" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Muted}"/>
                         </StackPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">

@@ -1818,6 +1818,13 @@ public partial class MainWindow : Window
 
     // ---------- Cleaner ----------
 
+    private void Orphans_Click(object sender, RoutedEventArgs e)
+    {
+        new OrphansWindow(this).ShowDialog();
+        RefreshGames();
+        EdgeAppsChanged();
+    }
+
     private List<JunkGroup>? _junk;
     private readonly Dictionary<JunkGroup, CheckBox> _junkChecks = new();
 

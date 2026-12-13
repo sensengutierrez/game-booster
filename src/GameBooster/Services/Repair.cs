@@ -183,7 +183,7 @@ public static class HealthCheck
     }
 }
 
-public sealed record ShortcutIssue(string Name, string Lnk, string Problem, string? NewTarget, string? NewIcon, bool OnTaskbar)
+public sealed record ShortcutIssue(string Name, string Lnk, string Problem, string? NewTarget, string? NewIcon, bool OnTaskbar, string Target = "", bool TargetMissing = false)
 {
     public bool CanFix => NewTarget is not null || NewIcon is not null;
 }
@@ -224,14 +224,17 @@ public static class ShortcutCheck
                     if (string.IsNullOrWhiteSpace(target)) continue; // Store apps and special items: no file target
                     if (!File.Exists(target) && !Directory.Exists(target))
                     {
+                        // Its drive isn't plugged in (USB, network): not broken, just away.
+                        var root = Path.GetPathRoot(target);
+                        if (string.IsNullOrEmpty(root) || root.StartsWith("\\\\") || !Directory.Exists(root)) continue;
                         var fix = Newer(target);
-                        issues.Add(new(name, lnk, L.P("Wala na ang app sa dating lugar nito", "The app is no longer where the shortcut points"), fix, fix is not null && icon.Length > 0 && !File.Exists(icon) ? fix : null, taskbar));
+                        issues.Add(new(name, lnk, L.P("Wala na ang app sa dating lugar nito", "The app is no longer where the shortcut points"), fix, fix is not null && icon.Length > 0 && !File.Exists(icon) ? fix : null, taskbar, target, true));
                         continue;
                     }
                     if (icon.Length > 0 && !File.Exists(icon))
                     {
                         var fixIcon = Newer(icon) ?? (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? target : null);
-                        issues.Add(new(name, lnk, L.P("Nawawala ang icon file", "The icon file is missing"), null, fixIcon, taskbar));
+                        issues.Add(new(name, lnk, L.P("Nawawala ang icon file", "The icon file is missing"), null, fixIcon, taskbar, target));
                     }
                 }
                 catch { }

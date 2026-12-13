@@ -107,6 +107,8 @@ public static class L
         ["Pagkalipas ng:"] = "After:",
         ["Liwanag habang naka-dim:"] = "Brightness while dimmed:",
         ["Subukan"] = "Try it",
+        ["🔗 Natira ng mga nabura nang apps"] = "🔗 Leftovers of removed apps",
+        ["Sirang shortcut, lumang entry at naiwang folder ng mga app na wala na"] = "Broken shortcuts, old entries and leftover folders of apps that are gone",
         ["Wika / Language"] = "Language / Wika",
         ["Edge panel (sa gilid ng screen)"] = "Edge panel (on the screen edge)",
         ["Ipakita ang edge panel"] = "Show the edge panel",
