@@ -244,3 +244,20 @@ public class LeftoverTests
         Assert.DoesNotContain(c, x => x.Path == @"C:\U\AppData\Local");
     }
 }
+
+public class HealthRuleTests
+{
+    [Fact]
+    public void Rules_grade_readings()
+    {
+        Assert.Equal(GameBooster.Core.Level.Bad, GameBooster.Core.HealthRules.DiskSpace("C:", 3L << 30, 110L << 30).Level);
+        Assert.Equal(GameBooster.Core.Level.Good, GameBooster.Core.HealthRules.DiskSpace("C:", 40L << 30, 110L << 30).Level);
+        Assert.Equal(GameBooster.Core.Level.Warn, GameBooster.Core.HealthRules.DiskSpace("C:", 14L << 30, 110L << 30).Level);
+        Assert.Equal(GameBooster.Core.Level.Info, GameBooster.Core.HealthRules.Temperature(null).Level);
+        Assert.Equal(GameBooster.Core.Level.Bad, GameBooster.Core.HealthRules.Temperature(95).Level);
+        Assert.Equal(GameBooster.Core.Level.Warn, GameBooster.Core.HealthRules.BatteryWear(41000, 30000, 80).Level);
+        Assert.Equal(GameBooster.Core.Level.Bad, GameBooster.Core.HealthRules.DiskHealth("SSD", "SSD", 2).Level);
+        var s = GameBooster.Core.HealthRules.Score(new[] { GameBooster.Core.HealthRules.Uptime(TimeSpan.FromDays(10)) });
+        Assert.Equal(93, s);
+    }
+}

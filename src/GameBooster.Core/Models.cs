@@ -112,6 +112,14 @@ public sealed class AppSettings
     /// <summary>"Refresh" (clean RAM only, nothing frozen), "Medium" or "High".</summary>
     public string AutoBoostLevel { get; set; } = "Refresh";
     public bool AutoBoostNotify { get; set; } = true;
+    /// <summary>Dim the screen and show a clock when nobody uses the PC.</summary>
+    public bool IdleScreen { get; set; } = true;
+    public int IdleMinutes { get; set; } = 3;
+    /// <summary>Laptop backlight while dimmed, in percent.</summary>
+    public int IdleBrightness { get; set; } = 10;
+    public bool IdleClock { get; set; } = true;
+    /// <summary>Brightness to put back if the app closed while the screen was dimmed.</summary>
+    public int? IdleRestoreBrightness { get; set; }
     public int LastRating { get; set; }
 }
 

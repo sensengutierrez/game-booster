@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private TurboPanel? _turbo;
     private TrayIcon? _tray;
     private EdgePanel? _edge;
+    private IdleScreen? _idle;
     private bool _exiting;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -89,6 +90,14 @@ public partial class MainWindow : Window
         (L.En ? LangEn : LangFil).IsChecked = true;
         EdgeToggle.IsChecked = App.Settings.EdgePanel;
         AutoBoostToggle.IsChecked = App.Settings.AutoBoost;
+        IdleToggle.IsChecked = App.Settings.IdleScreen;
+        IdleClockToggle.IsChecked = App.Settings.IdleClock;
+        foreach (var m in new[] { 1, 2, 3, 5, 10, 15, 30 })
+            IdleMinutesBox.Items.Add(new ComboBoxItem { Content = L.P($"{m} minuto", $"{m} min"), Tag = m });
+        IdleMinutesBox.SelectedItem = IdleMinutesBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (int)i.Tag == App.Settings.IdleMinutes) ?? IdleMinutesBox.Items[2];
+        IdleBrightSlider.Value = App.Settings.IdleBrightness;
+        IdleBrightText.Text = $"{App.Settings.IdleBrightness}%";
+        BuildRepairButtons();
         AutoNotifyToggle.IsChecked = App.Settings.AutoBoostNotify;
         (App.Settings.AutoBoostLevel switch { "Medium" => AutoMedium, "High" => AutoHigh, _ => AutoRefresh }).IsChecked = true;
         (App.Settings.EdgeDock switch { "Left" => DockLeft, "Bottom" => DockBottom, _ => DockRight }).IsChecked = true;
@@ -105,6 +114,7 @@ public partial class MainWindow : Window
         {
             _tray?.Dispose();
             _edge?.Close();
+            _idle?.Wake();
             if (_hotkeyOk) UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, HotkeyId);
         };
         if (App.Settings.AutoCheckUpdates)
@@ -114,6 +124,7 @@ public partial class MainWindow : Window
         _timer.Start();
         _ready = true;
         ShowEdgePanel(App.Settings.EdgePanel);
+        _idle = new IdleScreen();
         OnTick();
         StartIdleSpin();
         Closing += OnClosingWindow;
@@ -1183,6 +1194,7 @@ public partial class MainWindow : Window
         edge.DropDownItems.Add(Item(L.T("Ibaba (pahiga)"), () => DockBottom.IsChecked = true, App.Settings.EdgeDock == "Bottom"));
         set.DropDownItems.Add(edge);
 
+        set.DropDownItems.Add(Item("Idle screen", () => IdleToggle.IsChecked = !App.Settings.IdleScreen, App.Settings.IdleScreen));
         set.DropDownItems.Add(Item("Auto Boost", () => AutoBoostToggle.IsChecked = !App.Settings.AutoBoost, App.Settings.AutoBoost));
         set.DropDownItems.Add(Item(L.T("Tunog kapag nagbubukas ng app"), () => SoundToggle.IsChecked = !App.Settings.Sounds, App.Settings.Sounds));
         set.DropDownItems.Add(Item(L.T("Animation kapag nagbubukas ng app"), () => LaunchAnimToggle.IsChecked = !App.Settings.LaunchAnimation, App.Settings.LaunchAnimation));
@@ -1256,6 +1268,7 @@ public partial class MainWindow : Window
         RefreshGames();
         ApplyWallpaper();
         BuildStars();
+        BuildRepairButtons();
         EdgeAppsChanged();
         if (_storeLoaded) { _storeLoaded = false; if (Tabs.SelectedItem == SettingsTab) _ = LoadStoreAsync(); }
         if (_turbo is not null) UiText.Translate(_turbo);
@@ -1519,6 +1532,166 @@ public partial class MainWindow : Window
             MovedItems.Children.Add(row);
         }
     }
+
+    // ---------- Idle screen ----------
+
+    private void Idle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        App.Settings.IdleScreen = IdleToggle.IsChecked == true;
+        App.Settings.IdleClock = IdleClockToggle.IsChecked == true;
+        App.SaveSettings();
+    }
+
+    private void IdleMinutes_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || (IdleMinutesBox.SelectedItem as ComboBoxItem)?.Tag is not int m) return;
+        App.Settings.IdleMinutes = m;
+        App.SaveSettings();
+    }
+
+    private void IdleBright_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (IdleBrightText is null) return;
+        IdleBrightText.Text = $"{(int)IdleBrightSlider.Value}%";
+        if (!_ready) return;
+        App.Settings.IdleBrightness = (int)IdleBrightSlider.Value;
+        App.SaveSettings();
+    }
+
+    private async void IdleTest_Click(object sender, RoutedEventArgs e)
+    {
+        // Give the mouse a moment to rest, otherwise the click itself wakes it.
+        await Task.Delay(800);
+        _idle?.Sleep();
+    }
+
+    // ---------- Health check ----------
+
+    private async void HealthCheck_Click(object sender, RoutedEventArgs e)
+    {
+        HealthBtn.IsEnabled = false;
+        HealthList.Children.Clear();
+        HealthScore.Text = "";
+        HealthList.Children.Add(new TextBlock { Text = L.P("Sinusuri...", "Checking..."), Foreground = (Brush)FindResource("Muted") });
+        try
+        {
+            var items = await Task.Run(HealthCheck.Run);
+            HealthList.Children.Clear();
+            var score = HealthRules.Score(items.Select(i => i.item));
+            HealthScore.Text = $"{score}/100";
+            HealthScore.Foreground = (Brush)FindResource(score >= 85 ? "Good" : score >= 65 ? "Warn" : "Bad");
+            foreach (var group in items.GroupBy(i => i.group))
+            {
+                HealthList.Children.Add(new TextBlock { Text = group.Key, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+                foreach (var (_, it) in group) HealthList.Children.Add(HealthRow(it));
+            }
+            if (!Admin.IsAdmin())
+                HealthList.Children.Add(new TextBlock { Text = L.P("Tip: may ilang sukat (init, battery) na lalabas lang kapag Run as Admin.", "Tip: some readings (temperature, battery) only show with Run as Admin."), Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
+        }
+        catch (Exception ex)
+        {
+            HealthList.Children.Clear();
+            HealthList.Children.Add(new TextBlock { Text = ex.Message });
+        }
+        finally { HealthBtn.IsEnabled = true; }
+    }
+
+    private FrameworkElement HealthRow(HealthItem it)
+    {
+        var (brush, mark) = it.Level switch
+        {
+            Level.Good => ("Good", "✓"),
+            Level.Warn => ("Warn", "!"),
+            Level.Bad => ("Bad", "✕"),
+            _ => ("Muted", "i"),
+        };
+        var dock = new DockPanel();
+        var dot = new Border
+        {
+            Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = (Brush)FindResource(brush), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top,
+            Child = new TextBlock { Text = mark, Foreground = Brushes.Black, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+        };
+        DockPanel.SetDock(dot, Dock.Left);
+        dock.Children.Add(dot);
+        var text = new StackPanel();
+        text.Children.Add(new TextBlock { Text = $"{it.Title}  ·  {it.Detail}", FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        if (it.Advice is not null)
+            text.Children.Add(new TextBlock { Text = it.Advice, Foreground = (Brush)FindResource("Muted"), FontSize = 12, TextWrapping = TextWrapping.Wrap });
+        dock.Children.Add(text);
+        return new Border { Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 0, 4), Child = dock };
+    }
+
+    // ---------- Repair ----------
+
+    private CancellationTokenSource? _repairCts;
+    private readonly List<Button> _repairBtns = new();
+
+    private void BuildRepairButtons()
+    {
+        RepairButtons.Children.Clear();
+        _repairBtns.Clear();
+        void Add(string title, string info, bool admin, Func<IProgress<string>, IProgress<double>, CancellationToken, Task> work)
+        {
+            var b = new Button { Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6) };
+            b.Content = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = title + (admin ? "  (Admin)" : ""), FontWeight = FontWeights.SemiBold },
+                    new TextBlock { Text = info, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted") },
+                },
+            };
+            b.Click += async (_, _) =>
+            {
+                if (admin && !Admin.IsAdmin())
+                {
+                    RepairLog.Text = L.P("Kailangan ng admin. Pindutin ang Run as Admin sa taas, tapos subukan ulit.", "Needs admin. Press Run as Admin at the top, then try again.");
+                    return;
+                }
+                await RunRepair(title, work);
+            };
+            _repairBtns.Add(b);
+            RepairButtons.Children.Add(b);
+        }
+        Add(L.P("Ayusin ang mga icon", "Fix app icons"),
+            L.P("Para sa mga app na walang picture o mali ang logo. Ire-reset ang icon cache; mawawala sandali ang taskbar.", "For apps with a blank or wrong icon. Resets the icon cache; the taskbar disappears for a moment."),
+            false, (log, _, _) => Repair.RebuildIconCacheAsync(log));
+        Add(L.P("Ayusin ang system files (SFC)", "Repair system files (SFC)"),
+            L.P("Hinahanap at inaayos ang sirang file ng Windows.", "Finds and fixes broken Windows files."),
+            true, async (log, pct, ct) => { var code = await Repair.SfcAsync(log, pct, ct); log.Report(L.P($"Tapos ang SFC (code {code}).", $"SFC finished (code {code}).")); });
+        Add(L.P("Ayusin ang Windows image (DISM)", "Repair Windows image (DISM)"),
+            L.P("Kapag hindi naayos ng SFC. Kailangan ng internet. Patakbuhin ulit ang SFC pagkatapos.", "When SFC can't fix it. Needs internet. Run SFC again after."),
+            true, async (log, pct, ct) => { var code = await Repair.DismAsync(log, pct, ct); log.Report(L.P($"Tapos ang DISM (code {code}).", $"DISM finished (code {code}).")); });
+        Add(L.P("Ayusin ang internet (Flush DNS)", "Fix internet (Flush DNS)"),
+            L.P("Para sa site o laro na ayaw mag-connect kahit may internet.", "For a site or game that won't connect even with internet."),
+            false, (log, _, _) => Repair.FlushDnsAsync(log));
+    }
+
+    private async Task RunRepair(string title, Func<IProgress<string>, IProgress<double>, CancellationToken, Task> work)
+    {
+        _repairCts = new CancellationTokenSource();
+        foreach (var b in _repairBtns) b.IsEnabled = false;
+        RepairBar.Visibility = RepairStop.Visibility = Visibility.Visible;
+        RepairBar.IsIndeterminate = true;
+        RepairLog.Text = title + "\n";
+        var log = new Progress<string>(l => { RepairLog.AppendText(l + "\n"); RepairLog.ScrollToEnd(); });
+        var pct = new Progress<double>(p => { RepairBar.IsIndeterminate = false; RepairBar.Value = p; });
+        try
+        {
+            await work(log, pct, _repairCts.Token);
+            Sounds.Launch();
+        }
+        catch (OperationCanceledException) { RepairLog.AppendText(L.P("Itinigil.\n", "Stopped.\n")); }
+        catch (Exception ex) { RepairLog.AppendText(ex.Message + "\n"); }
+        finally
+        {
+            foreach (var b in _repairBtns) b.IsEnabled = true;
+            RepairBar.Visibility = RepairStop.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void RepairStop_Click(object sender, RoutedEventArgs e) => _repairCts?.Cancel();
 
     // ---------- Cleaner ----------
 
