@@ -302,4 +302,15 @@ public class StartupRuleTests
         Assert.Equal(@"C:\A B\app.exe", GameBooster.Core.StartupRules.ExeOf("\"C:\\A B\\app.exe\" --tray"));
         Assert.Equal(@"C:\x\y.exe", GameBooster.Core.StartupRules.ExeOf(@"C:\x\y.exe /min"));
     }
+
+    [Fact]
+    public void SecurityChangesCountAsSomethingToRestore()
+    {
+        Assert.True(new GameBooster.Core.FrozenState().IsEmpty);
+        Assert.False(new GameBooster.Core.FrozenState { DefenderCpuLoad = 50 }.IsEmpty);
+        Assert.False(new GameBooster.Core.FrozenState { DisabledTasks = { @"\Microsoft\Windows\Defrag\ScheduledDefrag" } }.IsEmpty);
+        Assert.False(new GameBooster.Core.FrozenState { DefenderExclusions = { @"C:\Wemade\Mir4Global" } }.IsEmpty);
+        Assert.All(GameBooster.Core.BoostPlan.TasksToPause, t => Assert.StartsWith(@"\Microsoft\Windows\", t));
+        Assert.InRange(GameBooster.Core.BoostPlan.DefenderScanCpuDuringBoost, 5, 25);
+    }
 }

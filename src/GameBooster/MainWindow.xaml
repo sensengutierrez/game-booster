@@ -459,6 +459,11 @@
                             <Button Style="{StaticResource Btn}" Content="Subukan" Margin="14,0,0,0" Click="IdleTest_Click"/>
                         </StackPanel>
 
+                        <TextBlock Text="Windows Security habang naglalaro" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0"/>
+                        <TextBlock Text="Habang naka-boost: naka-ON pa rin ang real-time protection, pero ang Defender scan ay hanggang 10% CPU lang at naka-pause ang scheduled scan, maintenance, telemetry at error reports. Babalik lahat sa dati pag Restore. Kailangan ng Run as administrator." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
+                        <CheckBox x:Name="SecurityToggle" Content="Bawasan ang CPU ng Windows Security habang naka-boost" Margin="0,8,0,0" Checked="Security_Changed" Unchecked="Security_Changed"/>
+                        <CheckBox x:Name="ExcludeToggle" Content="I-skip ng Defender ang folder ng laro habang naglalaro (hindi gaanong ligtas)" Margin="0,8,0,0" Checked="Security_Changed" Unchecked="Security_Changed"/>
+
                         <TextBlock Text="Wika / Language" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,0"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <RadioButton x:Name="LangFil" Content="Filipino" GroupName="Lang" Checked="Lang_Checked"/>

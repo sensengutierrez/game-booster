@@ -16,7 +16,24 @@ public sealed record BoostPlan(
         "wuauserv", // Windows Update
         "WSearch",  // Search indexing (heavy disk use on old HDDs)
         "DoSvc",    // Delivery Optimization (update downloads)
+        "DiagTrack", // Telemetry: sends usage data in the background
+        "WerSvc",   // Error reporting: wakes up to collect crash data
     };
+
+    /// <summary>
+    /// Scheduled Windows jobs that can start mid-game and eat CPU or disk. Turned off for the
+    /// boost and turned back on by Restore (only the ones that were on).
+    /// </summary>
+    public static readonly IReadOnlyList<string> TasksToPause = new[]
+    {
+        @"\Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan",
+        @"\Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance",
+        @"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
+        @"\Microsoft\Windows\Defrag\ScheduledDefrag",
+    };
+
+    /// <summary>CPU limit for Defender scans during a boost (Windows' default is 50%).</summary>
+    public const int DefenderScanCpuDuringBoost = 10;
 
     /// <summary>Freeze only apps using at least this much RAM; tiny ones are not worth the risk.</summary>
     public const long MinFreezeBytes = 30L * 1024 * 1024;

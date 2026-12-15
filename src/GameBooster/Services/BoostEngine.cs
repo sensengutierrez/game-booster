@@ -42,7 +42,7 @@ public sealed class BoostEngine
             Environment.GetFolderPath(Environment.SpecialFolder.Windows));
     }
 
-    public BoostResult Boost(BoostProfile profile, AppSettings settings, string? gameProcessName)
+    public BoostResult Boost(BoostProfile profile, AppSettings settings, string? gameProcessName, string? gameFolder = null)
     {
         var plan = BoostPlan.For(profile);
         var notes = new List<string>();
@@ -111,9 +111,53 @@ public sealed class BoostEngine
             }
         }
 
+        // 6. Windows Security and scheduled maintenance: gentle while gaming (admin only).
+        if (settings.SecurityGameMode)
+        {
+            if (!isAdmin) notes.Add(L.P("Hindi naayos ang Windows Security para sa laro: kailangan ng admin.", "Windows Security not tuned for gaming: needs admin."));
+            else notes.AddRange(TuneSecurity(settings, gameFolder));
+        }
+
         Thread.Sleep(600);
         var freed = Math.Max(0, SystemMonitor.GetMemory().AvailableBytes - before);
         return new BoostResult(profile, freed, trimmed, frozen, purged, powerSwitched, paused, notes);
+    }
+
+    private IEnumerable<string> TuneSecurity(AppSettings settings, string? gameFolder)
+    {
+        var notes = new List<string>();
+        // Defender scans: low CPU and low priority. Real-time protection stays on.
+        if (_state.DefenderCpuLoad is null && SecurityTweaks.GetDefenderScan() is { } now
+            && (now.cpu > BoostPlan.DefenderScanCpuDuringBoost || !now.low))
+        {
+            _state.DefenderCpuLoad = now.cpu;
+            _state.DefenderLowCpuPriority = now.low;
+            Save();
+            if (SecurityTweaks.SetDefenderScan(BoostPlan.DefenderScanCpuDuringBoost, true))
+                notes.Add(L.P($"Windows Security: {BoostPlan.DefenderScanCpuDuringBoost}% CPU lang ang scans (dating {now.cpu}%).", $"Windows Security: scans limited to {BoostPlan.DefenderScanCpuDuringBoost}% CPU (was {now.cpu}%)."));
+            else { _state.DefenderCpuLoad = null; _state.DefenderLowCpuPriority = null; Save(); }
+        }
+        // Scheduled scans and maintenance wait until after the game.
+        int tasks = 0;
+        foreach (var t in BoostPlan.TasksToPause)
+        {
+            if (_state.DisabledTasks.Contains(t) || !SecurityTweaks.TaskEnabled(t)) continue;
+            _state.DisabledTasks.Add(t);
+            Save();
+            if (SecurityTweaks.SetTask(t, false)) tasks++;
+            else { _state.DisabledTasks.Remove(t); Save(); }
+        }
+        if (tasks > 0) notes.Add(L.P($"Pinahinto muna ang {tasks} scheduled scan at maintenance.", $"Paused {tasks} scheduled scans and maintenance jobs."));
+        // Optional: Defender skips the game folder while playing.
+        if (settings.ExcludeGameFolder && gameFolder is not null && !_state.DefenderExclusions.Contains(gameFolder, StringComparer.OrdinalIgnoreCase)
+            && !SecurityTweaks.IsExcluded(gameFolder))
+        {
+            _state.DefenderExclusions.Add(gameFolder);
+            Save();
+            if (SecurityTweaks.AddExclusion(gameFolder)) notes.Add(L.P($"Hindi muna sini-scan ang {gameFolder} habang naglalaro.", $"{gameFolder} isn't scanned while you play."));
+            else { _state.DefenderExclusions.Remove(gameFolder); Save(); }
+        }
+        return notes;
     }
 
     /// <summary>
@@ -194,6 +238,9 @@ public sealed class BoostEngine
 
         if (_state.PreviousPowerPlan is { } plan) PowerPlan.SetActive(plan);
         foreach (var svc in _state.StoppedServices) BackgroundServices.Start(svc);
+        if (_state.DefenderCpuLoad is int cpu) SecurityTweaks.SetDefenderScan(cpu, _state.DefenderLowCpuPriority ?? false);
+        foreach (var t in _state.DisabledTasks) SecurityTweaks.SetTask(t, true);
+        foreach (var f in _state.DefenderExclusions) SecurityTweaks.RemoveExclusion(f);
 
         _state = new FrozenState();
         Save();

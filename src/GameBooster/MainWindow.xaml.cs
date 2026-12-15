@@ -99,6 +99,8 @@ public partial class MainWindow : Window
         AutoBoostToggle.IsChecked = App.Settings.AutoBoost;
         IdleToggle.IsChecked = App.Settings.IdleScreen;
         IdleClockToggle.IsChecked = App.Settings.IdleClock;
+        SecurityToggle.IsChecked = App.Settings.SecurityGameMode;
+        ExcludeToggle.IsChecked = App.Settings.ExcludeGameFolder;
         foreach (var m in new[] { 1, 2, 3, 5, 10, 15, 30 })
             IdleMinutesBox.Items.Add(new ComboBoxItem { Content = L.P($"{m} minuto", $"{m} min"), Tag = m });
         IdleMinutesBox.SelectedItem = IdleMinutesBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (int)i.Tag == App.Settings.IdleMinutes) ?? IdleMinutesBox.Items[2];
@@ -174,6 +176,11 @@ public partial class MainWindow : Window
 
         if (Tabs.SelectedItem == AnalyzerTab && ++_tick % 2 == 0) RefreshAnalyzer();
         if (_session is not null) TickSession();
+
+        // Use less CPU ourselves when nobody is looking or a game is running.
+        var quiet = _session is not null || !IsVisible || WindowState == WindowState.Minimized;
+        var want = TimeSpan.FromSeconds(quiet ? 5 : 2);
+        if (_timer.Interval != want) _timer.Interval = want;
     }
 
     private void DrawArc(double percent)
@@ -278,7 +285,7 @@ public partial class MainWindow : Window
 
     private async void BoostBtn_Click(object sender, RoutedEventArgs e) => await RunBoostAsync(_profile, null);
 
-    private async Task<BoostResult?> RunBoostAsync(BoostProfile profile, string? gameProcessName)
+    private async Task<BoostResult?> RunBoostAsync(BoostProfile profile, string? gameProcessName, string? gameFolder = null)
     {
         if (_busy) return null;
         _busy = true;
@@ -287,7 +294,7 @@ public partial class MainWindow : Window
         try
         {
             var minShow = Task.Delay(App.Settings.Animations ? 1800 : 0);
-            var work = Task.Run(() => App.Engine.Boost(profile, App.Settings, gameProcessName));
+            var work = Task.Run(() => App.Engine.Boost(profile, App.Settings, gameProcessName, gameFolder));
             if (App.Settings.Animations && _session is null)
             {
                 await Task.Delay(700);
@@ -431,7 +438,7 @@ public partial class MainWindow : Window
         }
 
         Tabs.SelectedIndex = 0;
-        var r = await RunBoostAsync(g.Profile, g.ProcessName);
+        var r = await RunBoostAsync(g.Profile, g.ProcessName, AppCatalog.Root(System.IO.Path.GetDirectoryName(g.ExePath)));
         if (r is null) return;
 
         var session = new GameSession(g, BoostPlan.For(g.Profile).GamePriority);
@@ -441,9 +448,16 @@ public partial class MainWindow : Window
             return;
         }
         _session = session;
+        SetOwnPriority(true);
         PauseOrResumeEffects();
         SessionBar.Visibility = Visibility.Visible;
         SessionText.Text = L.P($"Binubuksan ang {g.Name} ({g.Profile})...", $"Opening {g.Name} ({g.Profile})...");
+    }
+
+    private static void SetOwnPriority(bool low)
+    {
+        try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = low ? System.Diagnostics.ProcessPriorityClass.BelowNormal : System.Diagnostics.ProcessPriorityClass.Normal; }
+        catch { }
     }
 
     private void TickSession()
@@ -459,12 +473,14 @@ public partial class MainWindow : Window
                 break;
             case SessionState.Ended:
                 _session = null;
+                SetOwnPriority(false);
                 PauseOrResumeEffects();
                 SessionBar.Visibility = Visibility.Collapsed;
                 _ = RestoreAllAsync(L.P($"Tapos na ang {s.GameName} ({s.PlayTime:hh\\:mm\\:ss}), na-restore", $"{s.GameName} finished ({s.PlayTime:hh\\:mm\\:ss}), restored"));
                 break;
             case SessionState.GameNotFound:
                 _session = null;
+                SetOwnPriority(false);
                 PauseOrResumeEffects();
                 SessionBar.Visibility = Visibility.Visible;
                 SessionText.Text = L.P("Hindi ko makita ang process ng laro (baka launcher ang napili). Naka-boost pa rin; pindutin ang Restore pagkatapos.", "Can't find the game's process (maybe a launcher was picked). Still boosted; press Restore when done.");
@@ -475,6 +491,7 @@ public partial class MainWindow : Window
     private async void EndSession_Click(object sender, RoutedEventArgs e)
     {
         _session = null;
+        SetOwnPriority(false);
         PauseOrResumeEffects();
         SessionBar.Visibility = Visibility.Collapsed;
         await RestoreAllAsync(L.P("Na-restore", "Restored"));
@@ -1538,6 +1555,24 @@ public partial class MainWindow : Window
             });
             MovedItems.Children.Add(row);
         }
+    }
+
+    // ---------- Windows Security ----------
+
+    private void Security_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        if (sender == ExcludeToggle && ExcludeToggle.IsChecked == true && !App.Settings.ExcludeGameFolder)
+        {
+            var ok = MessageBox.Show(this, L.P(
+                "Hindi i-scan ng Defender ang folder ng laro habang naglalaro. Mas magaan, pero kung may virus sa folder na iyon, hindi ito mahuhuli habang naka-boost.\n\nTatanggalin ang exclusion pag Restore o pag tapos ang laro. Ituloy?",
+                "Defender will skip the game's folder while you play. Lighter, but malware inside that folder won't be caught while boosted.\n\nThe exclusion is removed on Restore or when the game ends. Continue?"),
+                "Game Booster", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (ok != MessageBoxResult.Yes) { _ready = false; ExcludeToggle.IsChecked = false; _ready = true; return; }
+        }
+        App.Settings.SecurityGameMode = SecurityToggle.IsChecked == true;
+        App.Settings.ExcludeGameFolder = ExcludeToggle.IsChecked == true;
+        App.SaveSettings();
     }
 
     // ---------- Idle screen ----------

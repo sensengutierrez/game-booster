@@ -114,6 +114,10 @@ public sealed class AppSettings
     public bool AutoBoostNotify { get; set; } = true;
     /// <summary>Dim the screen and show a clock when nobody uses the PC.</summary>
     public bool IdleScreen { get; set; } = true;
+    /// <summary>While boosted: Defender scans use little CPU, scheduled scans and maintenance wait.</summary>
+    public bool SecurityGameMode { get; set; } = true;
+    /// <summary>While playing: Defender skips the game's folder (asked once; off by default).</summary>
+    public bool ExcludeGameFolder { get; set; }
     /// <summary>When started with Windows, wait this long before loading (seconds).</summary>
     public int StartupDelaySeconds { get; set; } = 45;
     public int IdleMinutes { get; set; } = 3;
@@ -141,9 +145,16 @@ public sealed class FrozenState
     public List<FrozenProc> Processes { get; set; } = new();
     public string? PreviousPowerPlan { get; set; }
     public List<string> StoppedServices { get; set; } = new();
+    /// <summary>Defender scan settings before the boost (null = not changed).</summary>
+    public int? DefenderCpuLoad { get; set; }
+    public bool? DefenderLowCpuPriority { get; set; }
+    /// <summary>Game folders added to Defender's exclusions for the boost only.</summary>
+    public List<string> DefenderExclusions { get; set; } = new();
+    public List<string> DisabledTasks { get; set; } = new();
 
     public bool IsEmpty =>
-        Processes.Count == 0 && PreviousPowerPlan is null && StoppedServices.Count == 0;
+        Processes.Count == 0 && PreviousPowerPlan is null && StoppedServices.Count == 0
+        && DefenderCpuLoad is null && DefenderLowCpuPriority is null && DefenderExclusions.Count == 0 && DisabledTasks.Count == 0;
 }
 
 public sealed record FrozenProc(int Pid, string Name);

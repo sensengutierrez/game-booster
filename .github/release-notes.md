@@ -1,11 +1,17 @@
-## Game Booster v0.9.4
+## Game Booster v0.10.0
 
-**How to install:** press **Update** at the top of the app. New here? Download `GameBooster-v0.9.4-win-x64.zip` below, Extract All, and open `GameBooster.exe`.
+**How to install:** press **Update** at the top of the app. New here? Download `GameBooster-v0.10.0-win-x64.zip` below, Extract All, and open `GameBooster.exe`.
 
-### Faster startup
-- **Game Booster opens faster.** The exe is no longer compressed and its code is precompiled, so an older CPU doesn't have to unpack it every time. The file is bigger, but it starts quicker.
-- **When it starts with Windows**, it now waits 45 seconds at low priority before loading anything, so Windows and your other startup apps come up first. Wallpaper pictures load only when you open the window.
-- **New: Startup apps** (Health > Repair). Lists every app that opens when Windows starts and turns each one on or off with Windows' own switch (the same one Task Manager uses). Nothing is deleted. With Run as Admin it also shows how many seconds the last Windows startup took.
+### Windows Security while gaming (Settings, on by default, needs Run as administrator)
+While you're boosted, Windows Security uses less CPU so the game doesn't stutter:
+- **Real-time protection stays ON.** Nothing is turned off.
+- Defender scans are capped at **10% CPU** and run at low priority.
+- **Scheduled Defender scan, Defender cache maintenance, the compatibility appraiser and scheduled defrag** wait until you're done.
+- **High** profile also pauses **telemetry (DiagTrack)** and **Windows Error Reporting**, on top of Windows Update, Search and Delivery Optimization.
+- **Everything goes back exactly as it was** when you press Restore or the game ends (also after a crash: it's restored next time the app opens).
 
-### Clearer delete errors
-- When something can't be deleted (Leftovers, Full delete), it's marked red and says why and what to do: needs Run as Admin, still in use by an app, or protected by Windows (safe to leave).
+Optional, off by default: **let Defender skip the game folder while playing**. It's lighter but less safe, so it asks first, and the exclusion is removed on Restore.
+
+### Game Booster itself uses less CPU
+- Checks RAM/CPU every 5 seconds instead of 2 when it's minimized, in the tray, or a game is running.
+- Runs at below-normal priority while you play, so the game always comes first.
