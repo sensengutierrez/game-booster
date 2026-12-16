@@ -987,6 +987,15 @@ public partial class MainWindow : Window
         UpdateText.Text = L.P("Dina-download...", "Downloading...");
         try
         {
+            if (_update.SetupUrl is not null && Updater.InstalledBySetup)
+            {
+                // Installed in Program Files: the new Setup replaces it (one admin prompt), then reopens the app.
+                var setup = await Updater.DownloadSetupAsync(_update);
+                UpdateText.Text = L.P("Ini-install...", "Installing...");
+                if (!App.HandOffAndStart(setup, elevated: true, args: "/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /NOCANCEL"))
+                    UpdateText.Text = L.P("Kinansela ang update", "Update cancelled");
+                return;
+            }
             var exe = await Updater.DownloadAsync(_update);
             var target = Updater.Install(exe);
             App.HandOffAndStart(target);

@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace GameBooster.Services;
 
-public sealed record UpdateInfo(Version Version, string Tag, string DownloadUrl, string PageUrl, string Notes);
+public sealed record UpdateInfo(Version Version, string Tag, string DownloadUrl, string PageUrl, string Notes, string? SetupUrl = null);
 
 /// <summary>
 /// Checks the public GitHub repo's latest Release and swaps the .exe in place.
@@ -44,18 +44,57 @@ public static class Updater
         var version = ParseTag(tag);
         if (version is null || version <= Current) return null;
 
-        string? url = null;
+        string? url = null, setup = null;
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
             var name = asset.GetProperty("name").GetString() ?? "";
             if (name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase))
                 url = asset.GetProperty("browser_download_url").GetString();
+            else if (name.StartsWith("GameBooster-Setup-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                setup = asset.GetProperty("browser_download_url").GetString();
         }
         if (url is null) return null;
 
         var page = root.TryGetProperty("html_url", out var h) ? h.GetString() ?? RepoUrl : RepoUrl;
         var notes = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
-        return new UpdateInfo(version, tag, url, page, notes);
+        return new UpdateInfo(version, tag, url, page, notes, setup);
+    }
+
+    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{A79566DF-84B2-4BDA-992E-E0CA39F7EEB4}_is1";
+
+    /// <summary>True when this copy was installed by Setup (Program Files or the older per-user Setup).</summary>
+    public static bool InstalledBySetup
+    {
+        get
+        {
+            var dir = Path.GetDirectoryName(Environment.ProcessPath ?? "");
+            if (string.IsNullOrEmpty(dir)) return false;
+            foreach (var hive in new[] { Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryHive.CurrentUser })
+            {
+                try
+                {
+                    using var b = Microsoft.Win32.RegistryKey.OpenBaseKey(hive, Microsoft.Win32.RegistryView.Registry64);
+                    using var k = b.OpenSubKey(UninstallKey);
+                    if (k?.GetValue("InstallLocation") is string loc && string.Equals(loc.TrimEnd('\\'), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch { }
+            }
+            return false;
+        }
+    }
+
+    /// <summary>Downloads the newest Setup to %TEMP% and returns its path.</summary>
+    public static async Task<string> DownloadSetupAsync(UpdateInfo info)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "GameBoosterUpdate");
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, $"GameBooster-Setup-{info.Tag}.exe");
+        await using (var s = await Http.GetStreamAsync(info.SetupUrl!))
+        await using (var f = File.Create(file))
+            await s.CopyToAsync(f);
+        return file;
     }
 
     /// <summary>Downloads the zip and returns the path of the new GameBooster.exe in %TEMP%.</summary>

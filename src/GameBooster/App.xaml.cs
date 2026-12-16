@@ -164,13 +164,13 @@ public partial class App : Application
     /// Restores everything, releases the single-instance lock, starts the given exe and exits.
     /// If the start is refused (UAC "No"), keeps running.
     /// </summary>
-    public static bool HandOffAndStart(string exe, bool elevated = false)
+    public static bool HandOffAndStart(string exe, bool elevated = false, string args = "")
     {
         SafeRestore();
         if (_ownsMutex) { _single?.ReleaseMutex(); _ownsMutex = false; }
         try
         {
-            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true };
+            var psi = new System.Diagnostics.ProcessStartInfo(exe, args) { UseShellExecute = true };
             if (elevated) psi.Verb = "runas";
             System.Diagnostics.Process.Start(psi);
             ShuttingDown = true;
