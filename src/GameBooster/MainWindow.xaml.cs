@@ -2175,6 +2175,7 @@ public partial class MainWindow : Window
     private void HideToTray()
     {
         Hide();
+        _tray?.Refresh();
         if (!App.Settings.TrayHintShown)
         {
             _tray?.ShowTip(L.P("Nasa tray ang Game Booster", "Game Booster is in the tray"), L.P("Tuloy pa rin ito. I-click ang icon para buksan, o Ctrl+Shift+G para sa Turbo Panel.", "It keeps running. Click the icon to open it, or Ctrl+Shift+G for the Turbo Panel."));

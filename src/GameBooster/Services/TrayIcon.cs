@@ -40,14 +40,37 @@ public sealed class TrayIcon : IDisposable
 
     public void SetText(string text) => _icon.Text = text.Length > 63 ? text[..63] : text;
 
+    /// <summary>Puts the icon back if Windows lost it (called when the window goes to the tray).</summary>
+    public void Refresh()
+    {
+        try
+        {
+            var old = _icon.Icon;
+            _icon.Icon = LoadIcon();
+            _icon.Visible = true;
+            if (old is not null && !ReferenceEquals(old, System.Drawing.SystemIcons.Application)) old.Dispose();
+        }
+        catch { }
+    }
+
+    /// <summary>
+    /// The tray wants a small icon (16 px, or 20/24 px on a scaled screen). Ask for exactly that size
+    /// so Windows doesn't have to shrink a big picture, which can come out blank.
+    /// </summary>
     private static System.Drawing.Icon LoadIcon()
     {
+        var size = Forms.SystemInformation.SmallIconSize;
         try
         {
             var res = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/icon.ico"));
             if (res is not null)
                 using (res.Stream)
-                    return new System.Drawing.Icon(res.Stream, 32, 32);
+                    return new System.Drawing.Icon(res.Stream, size.Width, size.Height);
+        }
+        catch { }
+        try
+        {
+            if (Environment.ProcessPath is { } exe && System.Drawing.Icon.ExtractAssociatedIcon(exe) is { } own) return own;
         }
         catch { }
         return System.Drawing.SystemIcons.Application;
