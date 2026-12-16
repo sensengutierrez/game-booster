@@ -99,6 +99,9 @@ public partial class MainWindow : Window
         AutoBoostToggle.IsChecked = App.Settings.AutoBoost;
         IdleToggle.IsChecked = App.Settings.IdleScreen;
         IdleClockToggle.IsChecked = App.Settings.IdleClock;
+        foreach (var st in IdleScreen.ClockStyles)
+            IdleStyleBox.Items.Add(new ComboBoxItem { Content = ClockStyleName(st), Tag = st });
+        IdleStyleBox.SelectedItem = IdleStyleBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == App.Settings.IdleClockStyle) ?? IdleStyleBox.Items[0];
         SecurityToggle.IsChecked = App.Settings.SecurityGameMode;
         ExcludeToggle.IsChecked = App.Settings.ExcludeGameFolder;
         foreach (var m in new[] { 1, 2, 3, 5, 10, 15, 30 })
@@ -176,6 +179,7 @@ public partial class MainWindow : Window
 
         if (Tabs.SelectedItem == AnalyzerTab && ++_tick % 2 == 0) RefreshAnalyzer();
         if (_session is not null) TickSession();
+        if (Tabs.SelectedItem == SettingsTab && IsVisible) UpdateIdleNow();
 
         // Use less CPU ourselves when nobody is looking or a game is running.
         var quiet = _session is not null || !IsVisible || WindowState == WindowState.Minimized;
@@ -1612,11 +1616,28 @@ public partial class MainWindow : Window
         App.SaveSettings();
     }
 
+    private static string ClockStyleName(string style) => style switch
+    {
+        "Bounce" => L.P("Bounce (tumatalbog sa gilid)", "Bounce (hits the edges)"),
+        "Breathe" => L.P("Breathe (lumalaki at lumiliit)", "Breathe (grows and shrinks)"),
+        "Float" => L.P("Float (lumulutang)", "Float (floats and sways)"),
+        "Drop" => L.P("Drop (bumabagsak bawat minuto)", "Drop (falls in every minute)"),
+        _ => L.P("Drift (default, dahan-dahang lumilipat)", "Drift (default, moves slowly)"),
+    };
+
+    private void IdleStyle_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || (IdleStyleBox.SelectedItem as ComboBoxItem)?.Tag is not string st) return;
+        App.Settings.IdleClockStyle = st;
+        App.SaveSettings();
+    }
+
     private void IdleMinutes_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!_ready || (IdleMinutesBox.SelectedItem as ComboBoxItem)?.Tag is not int m) return;
         App.Settings.IdleMinutes = m;
         App.SaveSettings();
+        UpdateIdleNow();
     }
 
     private void IdleBright_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1626,6 +1647,14 @@ public partial class MainWindow : Window
         if (!_ready) return;
         App.Settings.IdleBrightness = (int)IdleBrightSlider.Value;
         App.SaveSettings();
+    }
+
+    /// <summary>Live "no input for 0:42 of 3:00" next to the After box, to see it counting even with a game open.</summary>
+    private void UpdateIdleNow()
+    {
+        if (_idle is null || IdleNowText is null) return;
+        var idle = _idle.IdleFor;
+        IdleNowText.Text = L.P($"Walang galaw: {(int)idle.TotalMinutes}:{idle.Seconds:00} / {App.Settings.IdleMinutes}:00", $"No input: {(int)idle.TotalMinutes}:{idle.Seconds:00} / {App.Settings.IdleMinutes}:00");
     }
 
     private async void IdleTest_Click(object sender, RoutedEventArgs e)

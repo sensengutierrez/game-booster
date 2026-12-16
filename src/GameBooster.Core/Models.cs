@@ -126,6 +126,8 @@ public sealed class AppSettings
     /// <summary>Laptop backlight while dimmed, in percent.</summary>
     public int IdleBrightness { get; set; } = 10;
     public bool IdleClock { get; set; } = true;
+    /// <summary>Clock animation: Drift, Bounce, Breathe, Float or Drop.</summary>
+    public string? IdleClockStyle { get; set; } = "Drift";
     /// <summary>Brightness to put back if the app closed while the screen was dimmed.</summary>
     public int? IdleRestoreBrightness { get; set; }
     public int LastRating { get; set; }

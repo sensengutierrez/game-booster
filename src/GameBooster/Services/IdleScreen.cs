@@ -49,8 +49,9 @@ public sealed class IdleScreen
 
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly List<Window> _overlays = new();
+    private readonly RealInput _real = new();
     private bool _active;
-    private uint _inputAtStart;
+    private long _inputAtStart;
     private int? _saved;
     private CancellationTokenSource? _fade;
 
@@ -69,23 +70,30 @@ public sealed class IdleScreen
         }
     }
 
-    private static uint LastInput()
+    /// <summary>TickCount64 of the last real input (Raw Input), or Windows' own idle timer as a fallback.</summary>
+    private long LastInput()
     {
+        if (_real.Working) return _real.LastTick;
         var i = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
-        return GetLastInputInfo(ref i) ? i.dwTime : (uint)Environment.TickCount;
+        if (!GetLastInputInfo(ref i)) return Environment.TickCount64;
+        var idleMs = unchecked((uint)Environment.TickCount - i.dwTime);
+        return Environment.TickCount64 - idleMs;
     }
+
+    /// <summary>How long nobody has touched the mouse or keyboard (shown in Settings).</summary>
+    public TimeSpan IdleFor => TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64 - LastInput()));
 
     private void Tick()
     {
         var last = LastInput();
         if (_active)
         {
-            if (last != _inputAtStart) Wake();
+            if (last > _inputAtStart) Wake();
             return;
         }
         if (!App.Settings.IdleScreen) return;
-        var idleMs = unchecked((uint)Environment.TickCount - last);
-        if (idleMs >= App.Settings.IdleMinutes * 60_000u) Sleep();
+        // Read the setting every time, so a new "After" time works at once.
+        if (Environment.TickCount64 - last >= Math.Clamp(App.Settings.IdleMinutes, 1, 120) * 60_000L) Sleep();
     }
 
     /// <summary>Starts the dim screen now (also used by the Try it button).</summary>
@@ -168,6 +176,8 @@ public sealed class IdleScreen
         }
     }
 
+    public static readonly string[] ClockStyles = { "Drift", "Bounce", "Breathe", "Float", "Drop" };
+
     private static FrameworkElement Clock()
     {
         var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
@@ -193,26 +203,102 @@ public sealed class IdleScreen
         panel.Children.Add(time);
         panel.Children.Add(date);
         var move = new TranslateTransform();
-        panel.RenderTransform = move;
+        var scale = new ScaleTransform(1, 1);
+        panel.RenderTransformOrigin = new Point(0.5, 0.5);
+        panel.RenderTransform = new TransformGroup { Children = { scale, move } };
+        var style = App.Settings.IdleClockStyle ?? "Drift";
         var rnd = new Random();
         var ticks = 0;
+        var lastMinute = -1;
         void Update()
         {
             var now = DateTime.Now;
             time.Text = now.ToString("HH:mm");
             date.Text = now.ToString("dddd, MMMM d", L.En ? System.Globalization.CultureInfo.GetCultureInfo("en-US") : System.Globalization.CultureInfo.GetCultureInfo("fil-PH"));
-            // Drift a little every minute so nothing burns into the screen.
-            if (ticks++ % 60 == 0)
+            if (style == "Drift" && ticks % 60 == 0)
             {
+                // Drift a little every minute so nothing burns into the screen.
                 move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(rnd.Next(-120, 121), TimeSpan.FromSeconds(4)));
                 move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(rnd.Next(-80, 81), TimeSpan.FromSeconds(4)));
             }
+            if (style == "Drop" && now.Minute != lastMinute)
+            {
+                // Each new minute falls in from above and bounces on the floor.
+                move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-420, rnd.Next(-60, 61), TimeSpan.FromSeconds(1.6))
+                    { EasingFunction = new BounceEase { Bounces = 4, Bounciness = 2.2, EasingMode = EasingMode.EaseOut } });
+                move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(rnd.Next(-140, 141), TimeSpan.FromSeconds(0.01)));
+            }
+            lastMinute = now.Minute;
+            ticks++;
         }
+        panel.Loaded += (_, _) =>
+        {
+            if (style == "Bounce") StartBounce(panel, move, scale, rnd);
+            if (style == "Breathe")
+            {
+                var grow = new DoubleAnimation(1, 1.08, TimeSpan.FromSeconds(3.5)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+                panel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.35, 0.65, TimeSpan.FromSeconds(3.5)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+            }
+            if (style == "Float")
+            {
+                var rot = new RotateTransform();
+                ((TransformGroup)panel.RenderTransform).Children.Insert(0, rot);
+                move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-30, 30, TimeSpan.FromSeconds(3)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+                move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-90, 90, TimeSpan.FromSeconds(11)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+                rot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(-2.5, 2.5, TimeSpan.FromSeconds(4.3)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+            }
+        };
         Update();
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         t.Tick += (_, _) => Update();
         t.Start();
         panel.Unloaded += (_, _) => t.Stop();
         return panel;
+    }
+
+    /// <summary>
+    /// Bounce: the clock glides across the screen and bounces off the edges with a squish,
+    /// and every hit gives it a little jump. Each glide is one GPU animation, so it costs almost no CPU.
+    /// </summary>
+    private static void StartBounce(FrameworkElement panel, TranslateTransform move, ScaleTransform scale, Random rnd)
+    {
+        if (panel.Parent is not FrameworkElement host) return;
+        var maxX = Math.Max(0, (host.ActualWidth - panel.ActualWidth) / 2 - 20);
+        var maxY = Math.Max(0, (host.ActualHeight - panel.ActualHeight) / 2 - 20);
+        double x = 0, y = 0, dx = rnd.Next(0, 2) == 0 ? -1 : 1, dy = rnd.Next(0, 2) == 0 ? -1 : 1;
+        const double speed = 90; // pixels per second
+        void Next()
+        {
+            if (!panel.IsLoaded) return;
+            // Time until the next wall, on whichever side comes first.
+            var tx = dx > 0 ? (maxX - x) / speed : (x + maxX) / speed;
+            var ty = dy > 0 ? (maxY - y) / speed : (y + maxY) / speed;
+            var t = Math.Max(0.05, Math.Min(tx, ty));
+            var nx = x + dx * speed * t;
+            var ny = y + dy * speed * t;
+            var hitX = tx <= ty;
+            var ax = new DoubleAnimation(x, nx, TimeSpan.FromSeconds(t));
+            var ay = new DoubleAnimation(y, ny, TimeSpan.FromSeconds(t));
+            ax.Completed += (_, _) =>
+            {
+                x = nx; y = ny;
+                if (hitX) dx = -dx; else dy = -dy;
+                // Squish against the wall, then spring back.
+                var squashX = new DoubleAnimationUsingKeyFrames();
+                squashX.KeyFrames.Add(new EasingDoubleKeyFrame(hitX ? 0.86 : 1.12, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(110))));
+                squashX.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(700)), new ElasticEase { Oscillations = 3, Springiness = 4 }));
+                var squashY = new DoubleAnimationUsingKeyFrames();
+                squashY.KeyFrames.Add(new EasingDoubleKeyFrame(hitX ? 1.12 : 0.86, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(110))));
+                squashY.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(700)), new ElasticEase { Oscillations = 3, Springiness = 4 }));
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, squashX);
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, squashY);
+                Next();
+            };
+            move.BeginAnimation(TranslateTransform.XProperty, ax);
+            move.BeginAnimation(TranslateTransform.YProperty, ay);
+        }
+        Next();
     }
 }

@@ -113,6 +113,7 @@ public static class L
         ["Habang naka-boost: naka-ON pa rin ang real-time protection, pero ang Defender scan ay hanggang 10% CPU lang at naka-pause ang scheduled scan, maintenance, telemetry at error reports. Babalik lahat sa dati pag Restore. Kailangan ng Run as administrator."] = "While boosted: real-time protection stays ON, but Defender scans are capped at 10% CPU and scheduled scans, maintenance, telemetry and error reports are paused. Everything goes back on Restore. Needs Run as administrator.",
         ["Bawasan ang CPU ng Windows Security habang naka-boost"] = "Lower Windows Security CPU use while boosted",
         ["I-skip ng Defender ang folder ng laro habang naglalaro (hindi gaanong ligtas)"] = "Let Defender skip the game folder while playing (less safe)",
+        ["Galaw ng orasan:"] = "Clock animation:",
         ["Wika / Language"] = "Language / Wika",
         ["Edge panel (sa gilid ng screen)"] = "Edge panel (on the screen edge)",
         ["Ipakita ang edge panel"] = "Show the edge panel",
