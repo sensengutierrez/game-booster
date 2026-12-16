@@ -3,12 +3,12 @@
 Para sa lumang PC/laptop: nililinis ang RAM, nifi-freeze ang mabibigat na apps habang naglalaro, at nire-restore lahat pagkatapos.
 
 ## Paano gamitin
-1. I-double-click ang `GameBooster.exe` (Windows 10 o 11, 64-bit). Walang install.
+1. I-download ang `GameBooster-Setup-vX.Y.Z.exe` at i-run ito (Windows 10 o 11, 64-bit, walang admin). Magkakaroon ng shortcut sa Desktop at sa Start menu, at makikita ito sa Settings > Apps para ma-uninstall. Pwede pa ring gamitin ang `.zip` (portable, walang install).
 2. Kung lumabas ang "Windows protected your PC": pindutin ang **More info**, tapos **Run anyway**. Lumalabas ito dahil bago at hindi pa naka-sign ang app.
 3. Pindutin ang **Run as Admin** sa taas para gumana rin ang standby RAM clean at ang pag-pause ng Windows Update habang naglalaro.
 
 ## Download at update
-- Kunin ang pinakabagong `GameBooster-vX.Y.Z-win-x64.zip` sa [Releases](https://github.com/sensengutierrez/game-booster/releases), i-extract, at buksan ang `GameBooster.exe`.
+- Pindutin ang **Update** sa app, o kunin ang pinakabagong `GameBooster-Setup-vX.Y.Z.exe` sa [Releases](https://github.com/sensengutierrez/game-booster/releases) at i-run ulit (papalitan nito ang luma, naiiwan ang settings).
 - Kusang nagche-check ng update ang app pagbukas. Kapag may bago, lalabas ang **I-update** sa taas.
 
 ## Mga tab

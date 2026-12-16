@@ -34,8 +34,14 @@ public partial class App : Application
             return;
         }
 
-        Updater.CleanupOld();
         Directory.CreateDirectory(DataDir);
+        var lastFatal = CrashLog.StartRun();
+        // Errors in the tray icon and menu come through WinForms: catch them instead of closing the app.
+        System.Windows.Forms.Application.SetUnhandledExceptionMode(System.Windows.Forms.UnhandledExceptionMode.CatchException);
+        System.Windows.Forms.Application.ThreadException += (_, a) => OnError("Tray", a.Exception);
+        TaskScheduler.UnobservedTaskException += (_, a) => { CrashLog.Write("Background task", a.Exception); a.SetObserved(); };
+        Updater.CleanupOld();
+        Updater.SyncInstalledVersion();
         Settings = JsonStore.Load<AppSettings>(SettingsPath);
         if (!Settings.EnglishDefaultApplied)
         {
@@ -55,7 +61,7 @@ public partial class App : Application
         }
 
         DispatcherUnhandledException += OnCrash;
-        AppDomain.CurrentDomain.UnhandledException += (_, _) => SafeRestore();
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => { CrashLog.Write("Unhandled", a.ExceptionObject as Exception, fatal: true); SafeRestore(); };
 
         // First run with wallpapers: start with our own built-in set.
         if (!Settings.WallpaperDefaultsApplied)
@@ -77,26 +83,55 @@ public partial class App : Application
             StartHidden = true;
             try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; } catch { }
             var wait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Clamp(Settings.StartupDelaySeconds, 0, 600)) };
-            wait.Tick += (_, _) =>
+            // Show the tray icon right away, so the app never looks missing while it waits.
+            var early = new TrayIcon();
+            var started = false;
+            void Go(bool show)
             {
+                if (started) return;
+                started = true;
                 wait.Stop();
-                var hidden = new MainWindow();
-                MainWindow = hidden;
-                new System.Windows.Interop.WindowInteropHelper(hidden).EnsureHandle(); // runs in the tray, hotkey works
-                var normal = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-                normal.Tick += (_, _) =>
-                {
-                    normal.Stop();
-                    try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal; } catch { }
-                };
-                normal.Start();
+                StartFromTray(early, show);
+            }
+            early.OpenRequested += () => Go(true);
+            early.BuildMenu += m =>
+            {
+                m.Items.Add(L.P("Buksan ang Game Booster", "Open Game Booster"), null, (_, _) => Go(true));
+                m.Items.Add(L.P("Isara", "Exit"), null, (_, _) => { wait.Stop(); early.Dispose(); ShuttingDown = true; Current.Shutdown(); });
             };
+            wait.Tick += (_, _) => Go(false);
             wait.Start();
+            if (lastFatal is not null) CrashLog.Write("Previous run closed with: " + lastFatal, null);
             return;
         }
+        if (lastFatal is not null)
+            MessageBox.Show(L.P("Biglang nagsara ang Game Booster noong huli dahil sa error:\n", "Game Booster closed unexpectedly last time because of an error:\n") + lastFatal
+                + L.P("\n\nNaka-save ang detalye sa:\n", "\n\nDetails are saved in:\n") + CrashLog.LogPath, "Game Booster");
         var main = new MainWindow();
         MainWindow = main;
         main.Show();
+    }
+
+    private void StartFromTray(TrayIcon early, bool show)
+    {
+        early.Dispose(); // the main window makes its own tray icon
+        if (show) StartHidden = false;
+        var w = new MainWindow();
+        MainWindow = w;
+        if (show)
+        {
+            try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal; } catch { }
+            w.Show();
+            return;
+        }
+        new System.Windows.Interop.WindowInteropHelper(w).EnsureHandle(); // runs in the tray, hotkey works
+        var normal = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        normal.Tick += (_, _) =>
+        {
+            normal.Stop();
+            try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal; } catch { }
+        };
+        normal.Start();
     }
 
     /// <summary>Started with Windows, in the tray: heavy things (wallpaper pictures) load on first open.</summary>
@@ -104,9 +139,16 @@ public partial class App : Application
 
     private void OnCrash(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        SafeRestore();
-        MessageBox.Show(L.P("May error: ", "Error: ") + e.Exception.Message + L.P("\nNa-restore na ang lahat ng apps.", "\nAll apps were restored."), "Game Booster");
         e.Handled = true;
+        OnError("UI", e.Exception);
+    }
+
+    private static void OnError(string where, Exception ex)
+    {
+        CrashLog.Write(where, ex);
+        SafeRestore();
+        try { MessageBox.Show(L.P("May error: ", "Error: ") + ex.Message + L.P("\nNa-restore na ang lahat ng apps. Tuloy pa rin ang Game Booster.", "\nAll apps were restored. Game Booster keeps running."), "Game Booster"); }
+        catch { }
     }
 
     public static void SaveSettings()
@@ -152,6 +194,7 @@ public partial class App : Application
         // Never leave apps frozen after the booster closes.
         SafeRestore();
         SaveSettings();
+        CrashLog.EndRun();
         if (_ownsMutex) _single?.ReleaseMutex();
         base.OnExit(e);
     }

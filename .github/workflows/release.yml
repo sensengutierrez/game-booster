@@ -43,6 +43,20 @@ jobs:
           dotnet publish src/GameBooster -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
           Copy-Item README.md out/
           Compress-Archive -Path out/GameBooster.exe, out/README.md -DestinationPath "GameBooster-v$v-win-x64.zip"
+      - name: Build installer
+        if: steps.ver.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe", "$env:ProgramFiles\Inno Setup 7\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress | Out-Null
+            $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $iscc) { throw "Inno Setup not found" }
+          & $iscc "/DAppVersion=$v" "/DSourceExe=$PWD\out\GameBooster.exe" installer/GameBooster.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Get-Item "GameBooster-Setup-v$v.exe"
       - name: Create release
         if: steps.ver.outputs.exists == 'false'
         shell: pwsh
@@ -52,7 +66,7 @@ jobs:
           $v = "${{ steps.ver.outputs.version }}"
           $notes = if (Test-Path .github/release-notes.md) { ".github/release-notes.md" } else { $null }
           if ($notes) {
-            gh release create "v$v" "GameBooster-v$v-win-x64.zip" --target "${{ github.sha }}" --title "Game Booster v$v" --notes-file $notes
+            gh release create "v$v" "GameBooster-Setup-v$v.exe" "GameBooster-v$v-win-x64.zip" --target "${{ github.sha }}" --title "Game Booster v$v" --notes-file $notes
           } else {
-            gh release create "v$v" "GameBooster-v$v-win-x64.zip" --target "${{ github.sha }}" --title "Game Booster v$v" --generate-notes
+            gh release create "v$v" "GameBooster-Setup-v$v.exe" "GameBooster-v$v-win-x64.zip" --target "${{ github.sha }}" --title "Game Booster v$v" --generate-notes
           }

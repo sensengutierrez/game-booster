@@ -93,6 +93,8 @@ public sealed class AppSettings
     /// <summary>The X button hides to the tray; Exit is in the tray menu.</summary>
     public bool CloseToTray { get; set; } = true;
     public bool TrayHintShown { get; set; }
+    /// <summary>Exe path whose tray icon we already set to always show (Windows 11).</summary>
+    public string? TrayPinnedPath { get; set; }
 
     /// <summary>"fil" or "en".</summary>
     public string Language { get; set; } = "en";

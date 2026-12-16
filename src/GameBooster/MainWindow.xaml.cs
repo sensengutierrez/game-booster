@@ -1179,6 +1179,24 @@ public partial class MainWindow : Window
         _tray = new TrayIcon();
         _tray.OpenRequested += ShowFromTray;
         _tray.BuildMenu += BuildTrayMenu;
+        PinTrayIconLater();
+    }
+
+    /// <summary>Windows 11 hides new tray icons under "^". Make ours always visible, once per exe location.</summary>
+    private async void PinTrayIconLater()
+    {
+        var exe = Environment.ProcessPath;
+        if (exe is null || string.Equals(App.Settings.TrayPinnedPath, exe, StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var wait in new[] { 5, 30, 120 })
+        {
+            await Task.Delay(TimeSpan.FromSeconds(wait));
+            if (await Task.Run(TrayPin.PromoteSelf))
+            {
+                App.Settings.TrayPinnedPath = exe;
+                App.SaveSettings();
+                return;
+            }
+        }
     }
 
     /// <summary>Built fresh each time it opens, so it is always in the current language and state.</summary>

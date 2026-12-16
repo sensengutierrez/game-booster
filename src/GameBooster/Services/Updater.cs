@@ -96,6 +96,21 @@ public static class Updater
         return current;
     }
 
+    /// <summary>Called at start: writes this exe's version into the Setup uninstall entry, if there is one.</summary>
+    public static void SyncInstalledVersion()
+    {
+        try
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{A79566DF-84B2-4BDA-992E-E0CA39F7EEB4}_is1", writable: true);
+            if (k is null) return;
+            var v = Current.ToString(3);
+            if (k.GetValue("DisplayVersion") as string != v) k.SetValue("DisplayVersion", v);
+            if (k.GetValue("DisplayName") as string is { } n && n.StartsWith("Game Booster ") && n != "Game Booster") k.SetValue("DisplayName", "Game Booster");
+        }
+        catch { }
+    }
+
     /// <summary>Deletes the previous version left by the last update.</summary>
     public static void CleanupOld()
     {

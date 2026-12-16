@@ -1,17 +1,14 @@
-## Game Booster v0.10.0
+## Game Booster v0.10.1
 
-**How to install:** press **Update** at the top of the app. New here? Download `GameBooster-v0.10.0-win-x64.zip` below, Extract All, and open `GameBooster.exe`.
+**New: a real installer.** Download `GameBooster-Setup-v0.10.1.exe` below and run it. No admin needed.
+- It adds **Game Booster to the Start menu** and makes a **Desktop shortcut**.
+- It shows up in **Settings > Apps > Installed apps**, so you can uninstall it like any other app. Your settings are kept.
+- If you used the zip before, install with Setup, then delete the old extracted folder. Setup closes the running copy first.
+- Press **Update** in the app later and the installed copy updates in place.
+- The portable `.zip` is still here if you prefer it.
 
-### Windows Security while gaming (Settings, on by default, needs Run as administrator)
-While you're boosted, Windows Security uses less CPU so the game doesn't stutter:
-- **Real-time protection stays ON.** Nothing is turned off.
-- Defender scans are capped at **10% CPU** and run at low priority.
-- **Scheduled Defender scan, Defender cache maintenance, the compatibility appraiser and scheduled defrag** wait until you're done.
-- **High** profile also pauses **telemetry (DiagTrack)** and **Windows Error Reporting**, on top of Windows Update, Search and Delivery Optimization.
-- **Everything goes back exactly as it was** when you press Restore or the game ends (also after a crash: it's restored next time the app opens).
-
-Optional, off by default: **let Defender skip the game folder while playing**. It's lighter but less safe, so it asks first, and the exclusion is removed on Restore.
-
-### Game Booster itself uses less CPU
-- Checks RAM/CPU every 5 seconds instead of 2 when it's minimized, in the tray, or a game is running.
-- Runs at below-normal priority while you play, so the game always comes first.
+### Tray icon no longer goes missing
+- **Windows 11 hid our tray icon** under the "^" arrow next to the clock. Game Booster now sets its own icon to always show, the same as the switch in Settings > Personalization > Taskbar > Other system tray icons. This happens once, so you can still hide it yourself later.
+- **Started with Windows**, the tray icon now appears right away. Before, it only appeared after the 45-second startup wait. Click it to open the app at once.
+- **Errors from the tray menu no longer close the app.** Game Booster shows the error and keeps running.
+- **Every error is saved to `%LocalAppData%\GameBooster\crash.log`.** If the app ever closes by itself, it tells you why the next time you open it.
