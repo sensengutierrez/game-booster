@@ -124,6 +124,15 @@ internal static class Native
     }
 
     /// <summary>Out of Alt+Tab, never takes focus, and mouse clicks pass through it.</summary>
+    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+    private const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
+
+    /// <summary>Keeps a window out of screenshots and recordings (Windows 10 2004+). Ignored on older Windows.</summary>
+    public static void ExcludeFromCapture(IntPtr hwnd)
+    {
+        try { SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE); } catch { }
+    }
+
     public static void MakeClickThroughToolWindow(IntPtr hwnd)
     {
         var ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();

@@ -410,6 +410,7 @@
                 </Grid>
             </TabItem>
 
+            <TabItem x:Name="RecordTab" Header="Record"/>
             <TabItem x:Name="SettingsTab" Header="Settings">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,16,0,24" MaxWidth="720" HorizontalAlignment="Left">

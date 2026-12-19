@@ -41,13 +41,15 @@ public partial class MainWindow : Window
     private TrayIcon? _tray;
     private EdgePanel? _edge;
     private IdleScreen? _idle;
+    private RecordPanel? _recPanel;
     private bool _exiting;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-    private const int HotkeyId = 0xB005, WM_HOTKEY = 0x0312;
+    private const int HotkeyId = 0xB005, WM_HOTKEY = 0x0312, RecHotkeyId = 0xB006;
+    private const uint VK_R = 0x52;
     private const uint MOD_CONTROL = 0x2, MOD_SHIFT = 0x4, MOD_NOREPEAT = 0x4000, VK_G = 0x47;
     private bool _hotkeyOk;
 
@@ -128,6 +130,7 @@ public partial class MainWindow : Window
             _edge?.Close();
             _idle?.Wake();
             if (_hotkeyOk) UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, HotkeyId);
+            UnregisterHotKey(new System.Windows.Interop.WindowInteropHelper(this).Handle, RecHotkeyId);
         };
         if (App.Settings.AutoCheckUpdates)
             Loaded += async (_, _) => { await Task.Delay(4000); await CheckUpdateAsync(silent: true); };
@@ -137,6 +140,8 @@ public partial class MainWindow : Window
         _ready = true;
         ShowEdgePanel(App.Settings.EdgePanel);
         _idle = new IdleScreen();
+        _recPanel = new RecordPanel { Notify = (a, b) => { if (!IsVisible) _tray?.ShowTip(a, b); } };
+        RecordTab.Content = _recPanel;
         OnTick();
         StartIdleSpin();
         Closing += OnClosingWindow;
@@ -626,12 +631,20 @@ public partial class MainWindow : Window
         App.RestartElevated();
     }
 
-    private void OnClosingWindow(object? sender, System.ComponentModel.CancelEventArgs e)
+    private async void OnClosingWindow(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (!_exiting && !App.ShuttingDown && App.Settings.CloseToTray)
         {
             e.Cancel = true;
             HideToTray();
+            return;
+        }
+        if (_recPanel?.IsRecording == true)
+        {
+            // Finish and save the video first, then close.
+            e.Cancel = true;
+            await _recPanel.StopIfRunningAsync();
+            Dispatcher.BeginInvoke(Close);
             return;
         }
         if (_session is null && !App.Engine.HasSomethingToRestore) return;
@@ -1071,11 +1084,17 @@ public partial class MainWindow : Window
     {
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         _hotkeyOk = RegisterHotKey(hwnd, HotkeyId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_G);
+        RegisterHotKey(hwnd, RecHotkeyId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_R);
         System.Windows.Interop.HwndSource.FromHwnd(hwnd)?.AddHook((IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) =>
         {
             if (msg == WM_HOTKEY && w.ToInt32() == HotkeyId)
             {
                 ToggleTurbo();
+                handled = true;
+            }
+            else if (msg == WM_HOTKEY && w.ToInt32() == RecHotkeyId)
+            {
+                _ = _recPanel?.ToggleAsync();
                 handled = true;
             }
             return IntPtr.Zero;
@@ -1225,6 +1244,7 @@ public partial class MainWindow : Window
 
         menu.Items.Add(Item(L.P("Buksan ang Game Booster", "Open Game Booster"), ShowFromTray));
         menu.Items.Add(Item("Turbo Panel (Ctrl+Shift+G)", () => { _turbo ??= new TurboPanel(this); _turbo.ShowPanel(); }));
+        menu.Items.Add(Item((_recPanel?.IsRecording == true ? L.P("■ Ihinto ang recording", "■ Stop recording") : L.P("● Mag-record ng screen", "● Record screen")) + " (Ctrl+Shift+R)", () => _ = _recPanel?.ToggleAsync()));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(Item("Boost: Medium", () => TrayBoost(BoostProfile.Medium)));
         menu.Items.Add(Item("Boost: High", () => TrayBoost(BoostProfile.High)));
@@ -1323,6 +1343,7 @@ public partial class MainWindow : Window
         RefreshGames();
         ApplyWallpaper();
         BuildStars();
+        if (_recPanel is { IsRecording: false }) _recPanel.Build();
         BuildRepairButtons();
         EdgeAppsChanged();
         if (_storeLoaded) { _storeLoaded = false; if (Tabs.SelectedItem == SettingsTab) _ = LoadStoreAsync(); }

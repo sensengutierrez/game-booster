@@ -313,4 +313,32 @@ public class StartupRuleTests
         Assert.All(GameBooster.Core.BoostPlan.TasksToPause, t => Assert.StartsWith(@"\Microsoft\Windows\", t));
         Assert.InRange(GameBooster.Core.BoostPlan.DefenderScanCpuDuringBoost, 5, 25);
     }
+
+    [Fact]
+    public void RecorderBuildsSafeCommandLines()
+    {
+        var qsv = GameBooster.Core.RecorderPlan.Find("qsv-gpu")!;
+        var o = new GameBooster.Core.RecordOptions { Fps = 30, OutFile = @"C:\Users\Bench\Videos\Game Booster\a.mkv", AudioPipe = "gb1", MicName = "Mic (Realtek)" };
+        var a = GameBooster.Core.RecorderPlan.BuildArgs(qsv, o);
+        Assert.Contains("ddagrab=output_idx=0:framerate=30", a);
+        Assert.Contains("h264_qsv", a);
+        Assert.Contains("amix=inputs=2", a);
+        Assert.Contains(@"\\.\pipe\gb1", a);
+        Assert.Contains("-f matroska", a);
+        Assert.Contains("-b:v 12000k", a);
+
+        var live = GameBooster.Core.RecorderPlan.BuildArgs(GameBooster.Core.RecorderPlan.Find("x264")!, o with { Mode = GameBooster.Core.RecordMode.Both, MicName = null, AudioPipe = null, Light720 = true, RtmpUrl = "rtmp://push.tiktok.com/live/abc" });
+        Assert.Contains("-f tee", live);
+        Assert.Contains("[f=matroska]C:/Users/Bench/Videos/Game Booster/a.mkv|[f=flv:onfail=ignore", live);
+        Assert.Contains("scale=-2:720", live);
+        Assert.DoesNotContain("amix", live);
+        Assert.DoesNotContain(GameBooster.Core.RecorderPlan.CandidatesFor(true), c => c.ZeroCopy);
+
+        Assert.Equal("rtmp://a/live/KEY", GameBooster.Core.RecorderPlan.RtmpUrl("rtmp://a/live/ ", " KEY"));
+        Assert.Equal(new[] { "Microphone Array (Realtek(R) Audio)" },
+            GameBooster.Core.RecorderPlan.ParseDshowAudio("[in#0 @ 0001] \"Integrated Camera\" (video)\n[in#0 @ 0001] \"Microphone Array (Realtek(R) Audio)\" (audio)\n"));
+        var (t, f) = GameBooster.Core.RecorderPlan.ParseProgress("frame=  900 fps= 30 q=-0.0 size=   12345KiB time=00:00:30.03 bitrate=3367.9kbits/s speed=   1x");
+        Assert.Equal(30, f);
+        Assert.Equal(30.03, t!.Value.TotalSeconds, 2);
+    }
 }

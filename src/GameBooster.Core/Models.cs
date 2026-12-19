@@ -128,6 +128,22 @@ public sealed class AppSettings
     public bool IdleClock { get; set; } = true;
     /// <summary>Clock animation: Drift, Bounce, Breathe, Float or Drop.</summary>
     public string? IdleClockStyle { get; set; } = "Drift";
+
+    // Screen recorder
+    public string RecMode { get; set; } = "Record";
+    public int RecFps { get; set; } = 30;
+    public bool RecLight { get; set; }
+    public int RecMonitor { get; set; }
+    public bool RecSystemAudio { get; set; } = true;
+    public string? RecMic { get; set; }
+    public string? RecFolder { get; set; }
+    /// <summary>Encoder that worked on this PC, and the settings it was tested with ("fps|light|monitor").</summary>
+    public string? RecPipeline { get; set; }
+    public string? RecPipelineKey { get; set; }
+    public string LiveServer { get; set; } = "";
+    /// <summary>Stream key, encrypted for this Windows user (DPAPI).</summary>
+    public string? LiveKeyProtected { get; set; }
+    public int LiveKbps { get; set; } = 4500;
     /// <summary>Brightness to put back if the app closed while the screen was dimmed.</summary>
     public int? IdleRestoreBrightness { get; set; }
     public int LastRating { get; set; }

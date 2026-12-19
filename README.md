@@ -15,6 +15,7 @@ Para sa lumang PC/laptop: nililinis ang RAM, nifi-freeze ang mabibigat na apps h
 - **Boost**: piliin ang Medium o High, tapos **BOOST NA!**. **Restore lahat** para ibalik ang lahat.
 - **Analyzer**: health score, payo, at top 40 apps ayon sa RAM. Pwedeng i-freeze, i-resume, o i-whitelist ang isang app.
 - **Games**: **+ Add Game** (piliin ang .exe), itakda ang profile, tapos **Boost & Play**. Kapag isinara mo ang laro, kusang mare-restore ang lahat.
+- **Record**: magaan na screen recorder (graphics chip ang encoder) na nagse-save ng malinaw na .mp4 sa `Videos\Game Booster`, may tunog ng PC at mic. Pwede ring mag-live sa TikTok gamit ang Server URL at Stream Key, o Record + Live nang sabay. **Ctrl+Shift+R** para mag-start o mag-stop. Ida-download ang FFmpeg engine sa unang record (isang beses lang).
 - **Settings**: Whitelist, Dark/Light mode, wallpaper at kuryente effect, update, at Feedback/Rating (mapupunta sa GitHub Issues).
 - **Side panel (kaliwa)**: shortcut ng mga laro (may orange na tuldok, naka-Boost & Play) at ng kahit anong app. Pindutin ang **+** para magdagdag, right-click para tanggalin, at **☰** para palakihin.
 

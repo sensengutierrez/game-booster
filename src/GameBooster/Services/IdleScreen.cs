@@ -164,7 +164,12 @@ public sealed class IdleScreen
                 Left = b.Left / dpi.DpiScaleX, Top = b.Top / dpi.DpiScaleY, Width = b.Width / dpi.DpiScaleX, Height = b.Height / dpi.DpiScaleY,
                 Opacity = 0,
             };
-            w.SourceInitialized += (_, _) => Native.MakeClickThroughToolWindow(new WindowInteropHelper(w).Handle);
+            w.SourceInitialized += (_, _) =>
+            {
+                var h = new WindowInteropHelper(w).Handle;
+                Native.MakeClickThroughToolWindow(h);
+                Native.ExcludeFromCapture(h); // a recording or live stream shows the game, not the dim layer
+            };
             var root = new Grid();
             // Without laptop brightness control this black layer does the dimming.
             root.Children.Add(new System.Windows.Shapes.Rectangle { Fill = Brushes.Black, Opacity = 0.72 });
