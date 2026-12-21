@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         AutoBoostToggle.IsChecked = App.Settings.AutoBoost;
         IdleToggle.IsChecked = App.Settings.IdleScreen;
         IdleClockToggle.IsChecked = App.Settings.IdleClock;
+        IdleRemoteToggle.IsChecked = App.Settings.IdleCountRemote;
         foreach (var st in IdleScreen.ClockStyles)
             IdleStyleBox.Items.Add(new ComboBoxItem { Content = ClockStyleName(st), Tag = st });
         IdleStyleBox.SelectedItem = IdleStyleBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == App.Settings.IdleClockStyle) ?? IdleStyleBox.Items[0];
@@ -1270,6 +1271,7 @@ public partial class MainWindow : Window
         set.DropDownItems.Add(edge);
 
         set.DropDownItems.Add(Item("Idle screen", () => IdleToggle.IsChecked = !App.Settings.IdleScreen, App.Settings.IdleScreen));
+        set.DropDownItems.Add(Item(L.P("Orasan sa idle screen", "Idle screen clock"), () => IdleClockToggle.IsChecked = !App.Settings.IdleClock, App.Settings.IdleClock));
         set.DropDownItems.Add(Item("Auto Boost", () => AutoBoostToggle.IsChecked = !App.Settings.AutoBoost, App.Settings.AutoBoost));
         set.DropDownItems.Add(Item(L.T("Tunog kapag nagbubukas ng app"), () => SoundToggle.IsChecked = !App.Settings.Sounds, App.Settings.Sounds));
         set.DropDownItems.Add(Item(L.T("Animation kapag nagbubukas ng app"), () => LaunchAnimToggle.IsChecked = !App.Settings.LaunchAnimation, App.Settings.LaunchAnimation));
@@ -1634,6 +1636,7 @@ public partial class MainWindow : Window
         if (!_ready) return;
         App.Settings.IdleScreen = IdleToggle.IsChecked == true;
         App.Settings.IdleClock = IdleClockToggle.IsChecked == true;
+        App.Settings.IdleCountRemote = IdleRemoteToggle.IsChecked == true;
         App.SaveSettings();
     }
 

@@ -449,6 +449,7 @@
                         <TextBlock Text="Kapag walang gumagalaw sa mouse at keyboard (halimbawa habang nag-grind ang laro), dahan-dahang didilim ang screen at lalabas ang digital clock. Tuloy pa rin ang apps. Gagalaw lang ang mouse para bumalik." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
                         <CheckBox x:Name="IdleToggle" Content="I-dim ang screen kapag walang gumagamit" Margin="0,8,0,0" Checked="Idle_Changed" Unchecked="Idle_Changed"/>
                         <CheckBox x:Name="IdleClockToggle" Content="Ipakita ang digital clock" Margin="0,8,0,0" Checked="Idle_Changed" Unchecked="Idle_Changed"/>
+                        <CheckBox x:Name="IdleRemoteToggle" Content="Bilangin ang galaw mula sa phone remote (TanawPC, AnyDesk at iba pa)" Margin="0,8,0,0" Checked="Idle_Changed" Unchecked="Idle_Changed"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Galaw ng orasan:" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <ComboBox x:Name="IdleStyleBox" Width="200" SelectionChanged="IdleStyle_Changed"/>

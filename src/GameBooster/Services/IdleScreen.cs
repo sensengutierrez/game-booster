@@ -46,6 +46,23 @@ public sealed class IdleScreen
     [StructLayout(LayoutKind.Sequential)]
     private struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+    [DllImport("advapi32.dll")] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll")] private static extern bool GetTokenInformation(IntPtr token, int cls, out int info, int len, out int retLen);
+
+    /// <summary>Remote-control apps that move the mouse and type for you (your phone remote included).</summary>
+    private static readonly string[] RemoteApps =
+    {
+        "TanawPC", "AnyDesk", "TeamViewer", "TeamViewer_Service", "parsecd", "rustdesk", "sunshine",
+        "remoting_host", "winvnc", "tvnserver", "vncserver", "scrcpy",
+    };
+
+    private readonly bool _admin = Admin.IsAdmin();
+    private long _remoteCheckedAt = long.MinValue;
+    private bool _remoteRunning;
 
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly List<Window> _overlays = new();
@@ -73,11 +90,54 @@ public sealed class IdleScreen
     /// <summary>TickCount64 of the last real input (Raw Input), or Windows' own idle timer as a fallback.</summary>
     private long LastInput()
     {
-        if (_real.Working) return _real.LastTick;
+        var all = WindowsLastInput();
+        if (!_real.Working) return all;
+        // Raw Input can't see two kinds of real use, so then every input counts:
+        // a phone remote or remote-desktop app (it types and clicks for you), and a game running as admin
+        // while Game Booster isn't (Windows hides its input from us).
+        if ((App.Settings.IdleCountRemote && RemoteRunning()) || ForegroundHidden()) return Math.Max(_real.LastTick, all);
+        return _real.LastTick;
+    }
+
+    private static long WindowsLastInput()
+    {
         var i = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
         if (!GetLastInputInfo(ref i)) return Environment.TickCount64;
         var idleMs = unchecked((uint)Environment.TickCount - i.dwTime);
         return Environment.TickCount64 - idleMs;
+    }
+
+    private bool RemoteRunning()
+    {
+        var now = Environment.TickCount64;
+        if (now - _remoteCheckedAt < 10_000) return _remoteRunning;
+        _remoteCheckedAt = now;
+        try
+        {
+            if (System.Windows.Forms.SystemInformation.TerminalServerSession) return _remoteRunning = true;
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in System.Diagnostics.Process.GetProcesses()) { names.Add(p.ProcessName); p.Dispose(); }
+            _remoteRunning = RemoteApps.Any(names.Contains);
+        }
+        catch { _remoteRunning = false; }
+        return _remoteRunning;
+    }
+
+    /// <summary>True when the app in front runs as admin (or is protected) and Game Booster doesn't.</summary>
+    private bool ForegroundHidden()
+    {
+        if (_admin) return false;
+        GetWindowThreadProcessId(GetForegroundWindow(), out var pid);
+        if (pid == 0) return false;
+        var h = OpenProcess(0x1000 /* QUERY_LIMITED_INFORMATION */, false, pid);
+        if (h == IntPtr.Zero) return true;
+        try
+        {
+            if (!OpenProcessToken(h, 0x0008 /* TOKEN_QUERY */, out var token)) return true;
+            try { return GetTokenInformation(token, 20 /* TokenElevation */, out var elevated, 4, out _) && elevated != 0; }
+            finally { CloseHandle(token); }
+        }
+        finally { CloseHandle(h); }
     }
 
     /// <summary>How long nobody has touched the mouse or keyboard (shown in Settings).</summary>

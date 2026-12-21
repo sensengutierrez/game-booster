@@ -128,6 +128,8 @@ public sealed class AppSettings
     public bool IdleClock { get; set; } = true;
     /// <summary>Clock animation: Drift, Bounce, Breathe, Float or Drop.</summary>
     public string? IdleClockStyle { get; set; } = "Drift";
+    /// <summary>Count input from a phone remote / remote-desktop app (TanawPC, AnyDesk...) as someone using the PC.</summary>
+    public bool IdleCountRemote { get; set; } = true;
 
     // Screen recorder
     public string RecMode { get; set; } = "Record";

@@ -114,6 +114,7 @@ public static class L
         ["Bawasan ang CPU ng Windows Security habang naka-boost"] = "Lower Windows Security CPU use while boosted",
         ["I-skip ng Defender ang folder ng laro habang naglalaro (hindi gaanong ligtas)"] = "Let Defender skip the game folder while playing (less safe)",
         ["Galaw ng orasan:"] = "Clock animation:",
+        ["Bilangin ang galaw mula sa phone remote (TanawPC, AnyDesk at iba pa)"] = "Count input from a phone remote (TanawPC, AnyDesk and others)",
         ["Wika / Language"] = "Language / Wika",
         ["Edge panel (sa gilid ng screen)"] = "Edge panel (on the screen edge)",
         ["Ipakita ang edge panel"] = "Show the edge panel",
